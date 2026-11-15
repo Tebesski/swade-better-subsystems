@@ -1,0 +1,22 @@
+{
+   "id": "swade-better-subsystems",
+   "title": "SWADE Better Subsystems",
+   "description": "Run Savage Worlds chases on an illustrated, synchronized scene with Chase Cards, Action Cards, and player maneuvers.",
+   "version": "#{VERSION}#",
+   "compatibility": { "minimum": "14", "verified": "14.369", "maximum": "14" },
+   "relationships": {
+      "systems": [
+         {
+            "id": "swade",
+            "type": "system",
+            "compatibility": { "minimum": "6.0.4" }
+         }
+      ]
+   },
+   "esmodules": ["scripts/main.mjs"],
+   "styles": ["styles/chase.css"],
+   "readme": "README.md",
+   "url": "#{URL}#",
+   "manifest": "#{MANIFEST}#",
+   "download": "#{DOWNLOAD}#"
+}

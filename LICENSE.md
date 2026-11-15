@@ -1,0 +1,5 @@
+| Foot or Bike and Subsystem Manager | Julian Lupyan, [Alley in the Medieval City of Rhodes, Greece](https://commons.wikimedia.org/wiki/File:Alley_in_the_Medieval_City_of_Rhodes,_Greece.jpg), CC0 1.0 |
+| Mount or Wagon | Johann Adam Klein and the J. Paul Getty Museum, [Austrian Peasants with a Horse and Cart](https://commons.wikimedia.org/wiki/File:Austrian_Peasants_with_a_Horse_and_Cart,_with_a_View_of_Vienna_in_the_Distance,_by_Johann_Adam_Klein_(Getty_109DX8).jpg), CC0 1.0 |
+| Vehicle | Robson Hatsukami Morgan, [Winding road near the seaside in Big Sur](https://commons.wikimedia.org/wiki/File:Winding_road_near_the_seaside_in_Big_Sur_(Unsplash).jpg), CC0 1.0 |
+| Airplane or Spaceship | NASA Armstrong Flight Research Center and Jim Ross, [T-38A Talons in formation](https://images.nasa.gov/details/ED07-0222-18), U.S. public domain |
+| Watercraft | U.S. Coast Guard and Petty Officer 3rd Class Joanna Burzo, [Coast Guard Cutter Stone conducts small boat operations](https://commons.wikimedia.org/wiki/File:Coast_Guard_Cutter_Stone_conducts_small_boat_operations_(8502841).jpg), U.S. public domain |

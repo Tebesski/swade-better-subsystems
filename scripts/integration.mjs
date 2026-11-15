@@ -1,0 +1,130 @@
+import { current, distance, live } from "./chase.mjs";
+import { belongsTo, participantActor, tokenInfo } from "./actors.mjs";
+import { getChase, logExternal, refreshVehicleTokens } from "./foundry.mjs";
+
+function groupFor(state, scene, actor, token) {
+  const id = tokenInfo(token)?.group;
+  if (id) return live(state).find(group => group.id === id);
+  const acting = current(state);
+  if (acting && belongsTo(acting, actor, scene)) return acting;
+  return live(state).find(group => belongsTo(group, actor, scene));
+}
+
+function chaseContext() {
+  const scene = canvas.scene;
+  const state = getChase(scene);
+  return state?.phase === "running" ? { scene, state } : null;
+}
+
+function hasLabel(list, label) {
+  const localized = game.i18n.localize(label);
+  return list.some(mod => mod.label === label || mod.label === localized);
+}
+
+function removeLabels(list, labels) {
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (labels.some(label => list[i].label === label || list[i].label === game.i18n.localize(label))) list.splice(i, 1);
+  }
+}
+
+function attackModifiers(source, target, skill, weapon, ranged, melee, mods, nonstacking) {
+  const context = chaseContext();
+  if (!context) return;
+  const { scene, state } = context;
+  const attacker = groupFor(state, scene, weapon.actor ?? skill?.actor ?? source?.actor, source);
+  if (!attacker) return;
+  const defender = groupFor(state, scene, target?.actor, target);
+  const rollMods = CONFIG.SWADE.rollModifiers;
+  const unstable = rollMods.attack.modifiers.unstable;
+  const shooter = skill?.actor ?? source?.actor;
+  if (!attacker.steady && ranged && participantActor(attacker, scene)?.type === "vehicle" &&
+      !shooter?.getSingleItemBySwid("steady-hands", "edge") && !hasLabel(mods, unstable.label)) {
+    mods.push({ ...unstable });
+  }
+  if (attacker.evade) mods.push({ label: "Chase · Evade (attacker)", value: attacker.evade });
+  if (!defender) return;
+  const cards = distance(state, attacker.card, defender.card);
+  const range = rollMods.range.modifiers;
+  removeLabels(mods, Object.values(range).map(mod => mod.label));
+  if (ranged && weapon.range) {
+    const inches = cards * state.range;
+    const limits = weapon.range;
+    const bracket = inches > limits.long ? "extreme" : inches > limits.medium ? "long" : inches > limits.short ? "medium" : null;
+    if (bracket) mods.push({ ...range[bracket], label: `${game.i18n.localize(range[bracket].label)} · Chase ${inches}″` });
+    if (inches > limits.extreme) ui.notifications.warn(`The target is beyond ${weapon.name}’s Extreme Range (${inches}″).`);
+  }
+  if (melee && !ranged && cards > 0) ui.notifications.warn("A melee target must be on the same Chase Card.");
+  if (cards < 1 && nonstacking.bestCover?.label === "SWADE.Cover.MediumProne") delete nonstacking.bestCover;
+  if (defender.evade) mods.push({ label: "Chase · Evade (target)", value: defender.evade });
+  const vulnerable = rollMods.trait.modifiers.targetVulnerable.label;
+  if (defender.steady && !target?.hasStatusEffect("vulnerable") && !hasLabel(mods, vulnerable)) {
+    mods.push({ label: "Chase · Target Holding Steady", value: 2 });
+  }
+}
+
+function traitModifiers(actor, mods, options) {
+  if (options.sbsManeuver) return;
+  const context = chaseContext();
+  if (!context) return;
+  const { scene, state } = context;
+  const group = groupFor(state, scene, options.item?.actor ?? actor);
+  if (!group) return;
+  if (group.steady && options.item?.type === "weapon") {
+    const mod = CONFIG.SWADE.rollModifiers;
+    removeLabels(mods, [mod.attack.modifiers.unstable.label, mod.trait.modifiers.running.label]);
+  }
+  addJoker(state, group, mods);
+}
+
+function addJoker(state, group, mods) {
+  if (state.order.some(turn => turn.id === group?.id && turn.code?.endsWith("X")) && !hasLabel(mods, "SWADE.Joker")) {
+    mods.push({ label: "Chase Joker", value: 2 });
+  }
+}
+
+function onChat(message) {
+  if (message.blind || message.whisper.length || message.flavor?.includes("Chase ·")) return;
+  const { scene: sceneId, token, actor: actorId } = message.speaker;
+  const scene = game.scenes.get(sceneId ?? message.author?.viewedScene);
+  const actor = scene?.tokens.get(token)?.actor ?? game.actors.get(actorId);
+  if (!actor) return;
+  const publicFlavor = new DOMParser().parseFromString(message.flavor ?? "", "text/html").body.textContent.trim().slice(0, 140);
+  const rolls = message.rolls.map(roll => roll.total).filter(Number.isFinite);
+  const text = rolls.length ? `${publicFlavor || "Roll"} · ${rolls.join(", ")}`
+    : publicFlavor || "Posted a chat action";
+  logExternal(scene, actor, belongsTo, text);
+}
+
+function userAction(actor, options, userId, label) {
+  if (!actor || options.sbsInternal) return;
+  const user = game.users.get(userId);
+  if (!user) return;
+  const scene = game.scenes.get(user?.viewedScene) ?? game.scenes.active;
+  if (user?.isGM || actor.testUserPermission(user, "OWNER")) logExternal(scene, actor, belongsTo, label);
+}
+
+export function registerIntegration() {
+  Hooks.on("swadeCalculateDefaultAttackMods", attackModifiers);
+  Hooks.on("swadePreRollSkill", (actor, _skill, _roll, mods, options) => traitModifiers(actor, mods, options));
+  Hooks.on("swadePreRollAttribute", (actor, _attribute, _roll, mods, options) => traitModifiers(actor, mods, options));
+  Hooks.on("swadeRollDamage", (actor, item, _roll, mods) => {
+    const context = chaseContext();
+    if (context) addJoker(context.state, groupFor(context.state, context.scene, item.actor ?? actor), mods);
+  });
+  Hooks.on("createChatMessage", onChat);
+  Hooks.on("updateActor", (actor, changes, options, userId) => {
+    if ("system" in changes) userAction(actor, options, userId, "Updated actor sheet");
+    if (actor.type === "vehicle" && changes.system?.crew) refreshVehicleTokens(actor);
+  });
+  Hooks.on("updateItem", (item, changes, options, userId) => {
+    if ("system" in changes) userAction(item.actor, options, userId, `Updated ${item.name}`);
+  });
+  for (const action of ["create", "update", "delete"]) {
+    Hooks.on(`${action}ActiveEffect`, (effect, ...args) => {
+      const [options, userId] = args.slice(-2);
+      const parent = effect.parent;
+      const actor = parent?.documentName === "Actor" ? parent : parent?.actor;
+      userAction(actor, options, userId, `Changed ${effect.name}`);
+    });
+  }
+}

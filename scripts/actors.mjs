@@ -1,0 +1,137 @@
+import { ID, indexOf, live } from "./chase.mjs";
+
+export const TOKEN_FLAG = "participant";
+export const tokenInfo = token => token?.getFlag(ID, TOKEN_FLAG);
+
+export function sourceDocument(uuid) {
+  if (!uuid) return null;
+  try {
+    return fromUuidSync(uuid);
+  } catch {
+    return null;
+  }
+}
+
+function asActor(document) {
+  return document?.documentName === "Token" ? document.actor : document;
+}
+
+export function sceneToken(scene, group, role = "primary") {
+  if (!group) return null;
+  return scene?.tokens.find(token => {
+    const info = tokenInfo(token);
+    return info?.group === group?.id && info.role === role && info.source === group.actor;
+  });
+}
+
+export function participantActor(group, scene) {
+  return sceneToken(scene, group)?.actor ?? asActor(sourceDocument(group?.actor));
+}
+
+export function vehicleCrew(actor) {
+  return actor?.type === "vehicle" ? [...new Map(actor.system.crew.members
+    .filter(member => member.actor)
+    .map(member => [member.actor.uuid, member.actor])).values()] : [];
+}
+
+export function operatorFor(group, scene) {
+  const primary = participantActor(group, scene);
+  const assigned = asActor(sourceDocument(group?.operator));
+  if (primary?.type === "vehicle") return assigned ?? primary.system.operator;
+  if (primary?.type === "group") return assigned;
+  return assigned ?? primary;
+}
+
+export function participantStats(group, scene) {
+  const actor = participantActor(group, scene);
+  const vehicle = actor?.type === "vehicle";
+  const data = actor?.system;
+  const scale = vehicle ? data.scale : data?.stats?.scale;
+  const unit = data?.topspeed?.unit ?? "";
+  const toMph = /km|kph/i.test(unit) ? 0.621371 : /knot|^kt/i.test(unit) ? 1.15078 : 1;
+  return {
+    handling: vehicle ? Math.max(-4, data.handling + (actor.calcWoundPenalties?.() ?? 0)) : 0,
+    speed: vehicle ? (data.topspeed?.value || 0) * toMph : (data?.stats?.speed?.value ?? 0),
+    scale: Math.min(5, Math.max(1, Math.floor((scale || 0) / 2) + 2)),
+    toughness: vehicle ? data.toughness?.total ?? 0 : data?.stats?.toughness?.value ?? 0
+  };
+}
+
+export function belongsTo(group, actor, scene) {
+  if (!actor) return false;
+  const primary = participantActor(group, scene);
+  const original = asActor(sourceDocument(group.actor));
+  return [primary, original, operatorFor(group, scene), ...vehicleCrew(primary)]
+    .some(candidate => candidate?.uuid === actor.uuid || (candidate?.id === actor.id && !candidate.isToken && !actor.isToken));
+}
+
+function tokenPosition(scene, state, group, seat, dimensions) {
+  const index = indexOf(state, group.card);
+  const x = state.layout === "grid" ? (index % 4 + 0.5) / 4 : (index + 0.5) / state.cards.length;
+  const y = state.layout === "grid" ? (Math.floor(index / 4) + 0.5) / 4 : 0.53;
+  const size = scene.grid.size;
+  const stack = live(state).filter(entry => entry.card === group.card).indexOf(group);
+  return {
+    x: Math.round(x * scene.width - dimensions.width * size / 2 + seat * 18),
+    y: Math.round(y * scene.height - dimensions.height * size / 2 + stack * 25 + seat * 25)
+  };
+}
+
+export async function syncChaseTokens(scene, state) {
+  const level = scene.initialLevel.id;
+  const existing = [...scene.tokens].filter(token => tokenInfo(token));
+  const stale = new Set(existing.map(token => token.id));
+  const changes = [];
+  const creates = [];
+  for (const group of live(state)) {
+    const source = sourceDocument(group.actor);
+    const actor = asActor(source);
+    if (!actor) continue;
+    const primary = sceneToken(scene, group);
+    const chaseActor = primary?.actor ?? actor;
+    const operator = operatorFor(group, scene);
+    const crew = new Map([operator, ...vehicleCrew(chaseActor)]
+      .filter(member => member && member.uuid !== actor.uuid && member.uuid !== chaseActor.uuid)
+      .map(member => [member.uuid, member]));
+    const roster = [["primary", actor], ...crew];
+    for (const [seat, [role, member]] of roster.entries()) {
+      const old = seat === 0 ? primary : sceneToken(scene, group, role);
+      const copied = role === "primary" && source.documentName === "Token" && !source.actorLink;
+      const template = old ?? (copied ? source : await member.getTokenDocument());
+      const point = tokenPosition(scene, state, group, seat, template);
+      const name = seat ? member.name : group.name;
+      if (old) {
+        stale.delete(old.id);
+        const needsLevel = !scene.levels.has(old.level);
+        if (needsLevel || old.x !== point.x || old.y !== point.y || old.name !== name) {
+          changes.push({ _id: old.id, ...point, name, ...(needsLevel ? { level } : {}) });
+        }
+      } else {
+        const data = template.toObject();
+        delete data._id;
+        if (!copied) delete data.delta;
+        creates.push({
+          ...data, ...point, name, actorId: copied ? source.actorId : member.id,
+          actorLink: !copied, hidden: false, sight: { ...data.sight, enabled: false },
+          disposition: CONST.TOKEN_DISPOSITIONS.NEUTRAL,
+          level,
+          flags: { ...data.flags, [ID]: { ...data.flags?.[ID], [TOKEN_FLAG]: { group: group.id, role, source: group.actor } } }
+        });
+      }
+    }
+  }
+  if (stale.size) await scene.deleteEmbeddedDocuments("Token", [...stale]);
+  if (creates.length) await scene.createEmbeddedDocuments("Token", creates);
+  if (changes.length) await scene.updateEmbeddedDocuments("Token", changes);
+}
+
+export function syncActingToken(scene, state) {
+  if (!canvas.ready || canvas.scene?.id !== scene.id) return;
+  const group = state.groups.find(entry => entry.id === state.active);
+  const tokens = canvas.tokens.placeables.filter(token => tokenInfo(token.document)?.group === group?.id && token.actor?.isOwner);
+  if (tokens.some(token => token.controlled)) return;
+  const primary = sceneToken(scene, group)?.object;
+  const selected = tokens.find(token => token === primary) ?? tokens[0];
+  if (selected) selected.control({ releaseOthers: true });
+  else for (const token of canvas.tokens.controlled) if (tokenInfo(token.document)) token.release();
+}
