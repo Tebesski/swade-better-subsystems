@@ -1,3 +1,4 @@
+import {t as sbsI18n} from "./i18n.mjs";
 import { ID, indexOf, live } from "./chase.mjs";
 
 export const TOKEN_FLAG = "participant";
@@ -16,7 +17,7 @@ function asActor(document) {
   return document?.documentName === "Token" ? document.actor : document;
 }
 
-export function sceneToken(scene, group, role = "primary") {
+export function sceneToken(scene, group, role = sbsI18n("swade-better-subsystems.UI.primary_986a1b7135")) {
   if (!group) return null;
   return scene?.tokens.find(token => {
     const info = tokenInfo(token);

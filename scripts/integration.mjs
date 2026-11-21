@@ -1,3 +1,4 @@
+import {t as sbsI18n} from "./i18n.mjs";
 import { current, distance, live } from "./chase.mjs";
 import { belongsTo, participantActor, tokenInfo } from "./actors.mjs";
 import { getChase, logExternal, refreshVehicleTokens } from "./foundry.mjs";
@@ -41,7 +42,7 @@ function attackModifiers(source, target, skill, weapon, ranged, melee, mods, non
       !shooter?.getSingleItemBySwid("steady-hands", "edge") && !hasLabel(mods, unstable.label)) {
     mods.push({ ...unstable });
   }
-  if (attacker.evade) mods.push({ label: "Chase · Evade (attacker)", value: attacker.evade });
+  if (attacker.evade) mods.push({ label: sbsI18n("swade-better-subsystems.UI.ChaseEvadeattacker_fbad3ed1ed"), value: attacker.evade });
   if (!defender) return;
   const cards = distance(state, attacker.card, defender.card);
   const range = rollMods.range.modifiers;
@@ -50,15 +51,15 @@ function attackModifiers(source, target, skill, weapon, ranged, melee, mods, non
     const inches = cards * state.range;
     const limits = weapon.range;
     const bracket = inches > limits.long ? "extreme" : inches > limits.medium ? "long" : inches > limits.short ? "medium" : null;
-    if (bracket) mods.push({ ...range[bracket], label: `${game.i18n.localize(range[bracket].label)} · Chase ${inches}″` });
-    if (inches > limits.extreme) ui.notifications.warn(`The target is beyond ${weapon.name}’s Extreme Range (${inches}″).`);
+    if (bracket) mods.push({ ...range[bracket], label: sbsI18n("swade-better-subsystems.UI.Chase_28de1763bd", {p0: (game.i18n.localize(range[bracket].label)), p1: (inches)}) });
+    if (inches > limits.extreme) ui.notifications.warn(sbsI18n("swade-better-subsystems.UI.ThetargetisbeyondsExtreme_5af6a94812", {p0: (weapon.name), p1: (inches)}));
   }
-  if (melee && !ranged && cards > 0) ui.notifications.warn("A melee target must be on the same Chase Card.");
+  if (melee && !ranged && cards > 0) ui.notifications.warn(sbsI18n("swade-better-subsystems.UI.Ameleetargetmustbeon_d8936d4fcc"));
   if (cards < 1 && nonstacking.bestCover?.label === "SWADE.Cover.MediumProne") delete nonstacking.bestCover;
-  if (defender.evade) mods.push({ label: "Chase · Evade (target)", value: defender.evade });
+  if (defender.evade) mods.push({ label: sbsI18n("swade-better-subsystems.UI.ChaseEvadetarget_015be93f18"), value: defender.evade });
   const vulnerable = rollMods.trait.modifiers.targetVulnerable.label;
   if (defender.steady && !target?.hasStatusEffect("vulnerable") && !hasLabel(mods, vulnerable)) {
-    mods.push({ label: "Chase · Target Holding Steady", value: 2 });
+    mods.push({ label: sbsI18n("swade-better-subsystems.UI.ChaseTargetHoldingSteady_d15b867a34"), value: 2 });
   }
 }
 
@@ -78,7 +79,7 @@ function traitModifiers(actor, mods, options) {
 
 function addJoker(state, group, mods) {
   if (state.order.some(turn => turn.id === group?.id && turn.code?.endsWith("X")) && !hasLabel(mods, "SWADE.Joker")) {
-    mods.push({ label: "Chase Joker", value: 2 });
+    mods.push({ label: sbsI18n("swade-better-subsystems.UI.ChaseJoker_b74eeac446"), value: 2 });
   }
 }
 
@@ -91,7 +92,7 @@ function onChat(message) {
   const publicFlavor = new DOMParser().parseFromString(message.flavor ?? "", "text/html").body.textContent.trim().slice(0, 140);
   const rolls = message.rolls.map(roll => roll.total).filter(Number.isFinite);
   const text = rolls.length ? `${publicFlavor || "Roll"} · ${rolls.join(", ")}`
-    : publicFlavor || "Posted a chat action";
+    : publicFlavor || sbsI18n("swade-better-subsystems.UI.Postedachataction_60360314f2");
   logExternal(scene, actor, belongsTo, text);
 }
 
@@ -113,18 +114,18 @@ export function registerIntegration() {
   });
   Hooks.on("createChatMessage", onChat);
   Hooks.on("updateActor", (actor, changes, options, userId) => {
-    if ("system" in changes) userAction(actor, options, userId, "Updated actor sheet");
+    if ("system" in changes) userAction(actor, options, userId, sbsI18n("swade-better-subsystems.UI.Updatedactorsheet_3dcb7e44b7"));
     if (actor.type === "vehicle" && changes.system?.crew) refreshVehicleTokens(actor);
   });
   Hooks.on("updateItem", (item, changes, options, userId) => {
-    if ("system" in changes) userAction(item.actor, options, userId, `Updated ${item.name}`);
+    if ("system" in changes) userAction(item.actor, options, userId, sbsI18n("swade-better-subsystems.UI.Updated_c53667222a", {p0: (item.name)}));
   });
   for (const action of ["create", "update", "delete"]) {
     Hooks.on(`${action}ActiveEffect`, (effect, ...args) => {
       const [options, userId] = args.slice(-2);
       const parent = effect.parent;
       const actor = parent?.documentName === "Actor" ? parent : parent?.actor;
-      userAction(actor, options, userId, `Changed ${effect.name}`);
+      userAction(actor, options, userId, sbsI18n("swade-better-subsystems.UI.Changed_3c13ae4fe8", {p0: (effect.name)}));
     });
   }
 }

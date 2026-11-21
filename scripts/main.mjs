@@ -1,3 +1,4 @@
+import {t as sbsI18n} from "./i18n.mjs";
 import { ID } from "./chase.mjs";
 import {
   getChase, sceneChanged, notifyError, registerRequests, playSound, globalSounds, syncSavedChaseTokens, organizeChaseScenes
@@ -30,7 +31,7 @@ async function openChases() {
 
 function reportSyncError(error) {
   console.error(ID, error);
-  ui.notifications.warn("Canvas tokens could not sync. The chase board is still available.");
+  ui.notifications.warn(sbsI18n("swade-better-subsystems.UI.CanvastokenscouldnotsyncThe_22da7bc7d2"));
 }
 
 async function open() {
@@ -48,8 +49,8 @@ async function open() {
 Hooks.once("init", () => {
   game.settings.register(ID, "sounds", { scope: "world", config: false, type: Object, default: { sounds: {}, volume: .65 } });
   game.settings.registerMenu(ID, "chaseDefaultSounds", {
-    name: "Chase Default Sounds", label: "Configure Sounds", icon: "fa-solid fa-volume-high",
-    hint: "World sounds for Chase scenes without an override.", type: ChaseSoundSettings, restricted: true
+    name: sbsI18n("swade-better-subsystems.UI.ChaseDefaultSounds_241db80af2"), label: sbsI18n("swade-better-subsystems.UI.ConfigureSounds_f956242270"), icon: "fa-solid fa-volume-high",
+    hint: sbsI18n("swade-better-subsystems.UI.WorldsoundsforChasesceneswithout_ac4d1e1c27"), type: ChaseSoundSettings, restricted: true
   });
 });
 
@@ -67,7 +68,7 @@ Hooks.once("ready", () => {
 Hooks.on("getSceneControlButtons", controls => {
   if (!controls.tokens) return;
   controls.tokens.tools.sbsChase = {
-    name: "sbsChase", title: "Subsystem Manager", icon: "fa-solid fa-layer-group",
+    name: "sbsChase", title: sbsI18n("swade-better-subsystems.UI.SubsystemManager_5528f7b69a"), icon: "fa-solid fa-layer-group",
     order: Object.keys(controls.tokens.tools).length, button: true, onChange: open
   };
 });

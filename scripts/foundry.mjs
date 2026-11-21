@@ -1,3 +1,4 @@
+import {t as sbsI18n} from "./i18n.mjs";
 import {
   ID, FLAG, PRESETS, EVENTS, SKILLS, DECK, LAST_CARD, MOVES, available,
   newId, backgroundFor, createChase, addGroup, addCards, place, live, current, record, effect,
@@ -8,7 +9,7 @@ import { operatorFor, participantActor, participantStats, syncChaseTokens, vehic
 
 const REQUEST = "chaseRequest";
 const REPLY = "chaseReply";
-const CHASE_FOLDER = "Chase Scenes";
+const CHASE_FOLDER = sbsI18n("swade-better-subsystems.UI.ChaseScenes_6dcb53511f");
 let queue = Promise.resolve();
 let inFlight = false;
 
@@ -105,13 +106,13 @@ export async function organizeChaseScenes() {
 }
 
 export async function createScene(config, tokens = []) {
-  check(game.user.isGM, "Only the GM can create a chase.");
-  check(Object.hasOwn(PRESETS, config.preset), "Choose a chase preset.");
+  check(game.user.isGM, sbsI18n("swade-better-subsystems.UI.OnlytheGMcancreatea_d00a0002ac"));
+  check(Object.hasOwn(PRESETS, config.preset), sbsI18n("swade-better-subsystems.UI.Chooseachasepreset_8cffdea058"));
   const preset = PRESETS[config.preset];
   const name = String(config.name ?? "").trim().slice(0, 100) || `${preset.label} Chase`;
   const state = createChase({
     name, preset: config.preset, layout: config.layout === "grid" ? "grid" : "line",
-    length: numeric(config.length || 9, 2, LAST_CARD, "Choose between 2 and 54 Chase Cards."),
+    length: numeric(config.length || 9, 2, LAST_CARD, sbsI18n("swade-better-subsystems.UI.Choosebetween2and54Chase_908b705c46")),
     range: preset.range, background: filePath(config.background), sounds: {}, volume: 0.65,
     previous: canvas.scene?.id ?? game.scenes.active?.id ?? null
   });
@@ -128,7 +129,7 @@ export async function createScene(config, tokens = []) {
   const scene = await foundry.documents.Scene.create({
     name, folder: folder.id, width: 1600, height: 900, padding: 0, navigation: true,
     grid: { type: CONST.GRID_TYPES.GRIDLESS }, tokenVision: false, fog: { exploration: false },
-    levels: [{ name: "Chase", background: { src: backgroundFor(state) } }],
+    levels: [{ name: sbsI18n("swade-better-subsystems.UI.Chase_1ae6e6416a"), background: { src: backgroundFor(state) } }],
     flags: { [ID]: { [FLAG]: JSON.stringify(state) } }
   });
   await syncChaseTokens(scene, state);
@@ -145,7 +146,7 @@ export function actorDefaults(actor) {
 
 function groupData(data) {
   const name = String(data.name ?? "").trim().slice(0, 80);
-  check(name, "Name the participant.");
+  check(name, sbsI18n("swade-better-subsystems.UI.Nametheparticipant_ac4f861019"));
   const group = {
     name, img: filePath(data.img), actor: String(data.actor || "").slice(0, 300),
     operator: String(data.operator || "").slice(0, 300),
@@ -154,11 +155,11 @@ function groupData(data) {
   };
   if (group.actor) {
     const actor = participantActor(group);
-    check(actor?.documentName === "Actor", "Select an actor for the participant.");
+    check(actor?.documentName === "Actor", sbsI18n("swade-better-subsystems.UI.Selectanactorfortheparticipant_b801ac1d2a"));
   }
   if (group.operator) {
     const actor = participantActor({ actor: group.operator });
-    check(actor?.documentName === "Actor" && !["group", "vehicle"].includes(actor.type), "Select a character as the operator.");
+    check(actor?.documentName === "Actor" && !["group", "vehicle"].includes(actor.type), sbsI18n("swade-better-subsystems.UI.Selectacharacterastheoperator_abc923c672"));
   }
   return group;
 }
@@ -197,7 +198,7 @@ export async function clearChaseConditions(scene, group, all = false) {
 async function resolveConsequence(scene, state, group) {
   const skill = skillFor(state, group);
   const primary = participantActor(group, scene);
-  const vehicle = primary?.type === "vehicle" || ["Driving", "Piloting", "Boating"].includes(skill);
+  const vehicle = primary?.type === "vehicle" || [sbsI18n("swade-better-subsystems.UI.Driving_d61f3033cb"), sbsI18n("swade-better-subsystems.UI.Piloting_025fbd244e"), sbsI18n("swade-better-subsystems.UI.Boating_18761524b7")].includes(skill);
   const driver = actorFor(group, scene);
   const roll = await dice(vehicle ? "2d6" : "1d6");
   let outcome;
@@ -210,23 +211,23 @@ async function resolveConsequence(scene, state, group) {
       outcome = `major collision · ${wounds} Wounds, one Vehicle Critical Hit, and occupants Distracted`;
     } else if (n <= 4) {
       wounds = 1;
-      outcome = "minor collision · one Wound and one Vehicle Critical Hit";
+      outcome = sbsI18n("swade-better-subsystems.UI.minorcollisiononeWoundandone_36e4157419");
     }
-    else if (n <= 9) outcome = "occupants Distracted through their next turn";
-    else if (n <= 11) outcome = "vehicle and occupants Vulnerable through their next turn";
-    else outcome = "glitch · roll a Vehicle Critical Hit, rerolling Crew";
+    else if (n <= 9) outcome = sbsI18n("swade-better-subsystems.UI.occupantsDistractedthroughtheirnextturn_431355e84f");
+    else if (n <= 11) outcome = sbsI18n("swade-better-subsystems.UI.vehicleandoccupantsVulnerablethroughtheir_7c283dcf0b");
+    else outcome = sbsI18n("swade-better-subsystems.UI.glitchrollaVehicleCriticalHit_073e88db1b");
     if (wounds && primary?.type === "vehicle") {
       await primary.update({ "system.wounds.value": primary.system.wounds.value + wounds }, { sbsInternal: true });
     }
     if (n === 2 || n >= 5 && n <= 9) await setTimedStatus(scene, group, crew, "distracted");
     if (n >= 10 && n <= 11) await setTimedStatus(scene, group, new Set([...crew, primary].filter(Boolean)), "vulnerable");
   } else if (skill === "Riding" && roll.total > 2) {
-    outcome = roll.total <= 4 ? "mount takes Fatigue, including on the rider’s Riding rolls" : "rider takes Fatigue";
+    outcome = roll.total <= 4 ? sbsI18n("swade-better-subsystems.UI.mounttakesFatigueincludingonthe_bf1fd228ad") : sbsI18n("swade-better-subsystems.UI.ridertakesFatigue_2131336cbd");
   } else if (skill === "Riding" || roll.total % 2 === 0) {
-    outcome = "loses the rest of the turn";
+    outcome = sbsI18n("swade-better-subsystems.UI.losestherestoftheturn_9411311a56");
     if (state.active === group.id) group.lostTurn = true;
-  } else outcome = "takes Fatigue";
-  record(state, `${group.name} · ${vehicle ? "Out of Control" : "Critical failure"} ${roll.total} · ${outcome}.`, "danger");
+  } else outcome = sbsI18n("swade-better-subsystems.UI.takesFatigue_fcd199cab3");
+  record(state, `${group.name} · ${vehicle ? sbsI18n("swade-better-subsystems.UI.OutofControl_6aa76aa63c") : sbsI18n("swade-better-subsystems.UI.Criticalfailure_bbdaf0a2a4")} ${roll.total} · ${outcome}.`, "danger");
   effect(state, "impact");
 }
 
@@ -237,11 +238,11 @@ function rollResult(user, data, group, scene) {
     const roll = message?.rolls[0];
     check(message?.author?.id === user.id && actor?.id === message.speaker?.actor && roll?.rollType === "trait" &&
       message.flavor?.includes("Chase ·"),
-      "The SWADE roll could not be verified. Try again or have the GM enter its total.");
+      sbsI18n("swade-better-subsystems.UI.TheSWADErollcouldnotbe_b2a7dcb0f1"));
     return { total: roll.total, critical: !!roll.isCritfail };
   }
-  check(user.isGM, "Only the GM can enter a manual result.");
-  return { total: numeric(data.total, -10000, 10000, "Enter a valid final roll total."), critical: !!data.critical };
+  check(user.isGM, sbsI18n("swade-better-subsystems.UI.OnlytheGMcanentera_961b34c2fa"));
+  return { total: numeric(data.total, -10000, 10000, sbsI18n("swade-better-subsystems.UI.Enteravalidfinalrolltotal_b52fbd684a")), critical: !!data.critical };
 }
 
 async function playDamage(state) {
@@ -257,35 +258,35 @@ async function playDamage(state) {
 }
 
 const gmCommands = new Set([
-  "settings", "addGroup", "editGroup", "removeGroup", "place", "track", "shuffleTrack",
-  "deal", "activate", "setCard", "clear", "damage", "end", "restart", "restore", "revealAll", "flipCard", "bump"
+  "settings", sbsI18n("swade-better-subsystems.UI.addGroup_f1cb82e827"), sbsI18n("swade-better-subsystems.UI.editGroup_5850b20cc4"), sbsI18n("swade-better-subsystems.UI.removeGroup_e0e953c021"), "place", "track", sbsI18n("swade-better-subsystems.UI.shuffleTrack_c9933df7b4"),
+  "deal", "activate", sbsI18n("swade-better-subsystems.UI.setCard_492bad545e"), "clear", "damage", "end", "restart", "restore", sbsI18n("swade-better-subsystems.UI.revealAll_b30d2a7f69"), sbsI18n("swade-better-subsystems.UI.flipCard_64de4ced7e"), "bump"
 ]);
-const tokenCommands = new Set(["addGroup", "editGroup", "removeGroup", "place", "restart", "restore", "track", "undo", "move", "stop", "roll"]);
+const tokenCommands = new Set([sbsI18n("swade-better-subsystems.UI.addGroup_f1cb82e827"), sbsI18n("swade-better-subsystems.UI.editGroup_5850b20cc4"), sbsI18n("swade-better-subsystems.UI.removeGroup_e0e953c021"), "place", "restart", "restore", "track", "undo", "move", "stop", "roll"]);
 
 async function update(scene, request, user) {
   const { command, data, revision } = request;
   let state = getChase(scene);
-  check(state, "The chase scene no longer exists.");
-  check(state.revision === revision, "The chase changed while you were acting. Check the board and try again.");
-  if (gmCommands.has(command)) check(user.isGM, "This tool is for GMs.");
+  check(state, sbsI18n("swade-better-subsystems.UI.Thechasescenenolongerexists_5f2257aed1"));
+  check(state.revision === revision, sbsI18n("swade-better-subsystems.UI.Thechasechangedwhileyouwere_6ab79254ac"));
+  if (gmCommands.has(command)) check(user.isGM, sbsI18n("swade-better-subsystems.UI.ThistoolisforGMs_d456482fef"));
   const group = state.groups.find(entry => entry.id === data.id);
   const active = current(state);
   const oldBackground = backgroundFor(state);
   state.effects = [];
   switch (command) {
     case "settings": {
-      check(Object.hasOwn(PRESETS, data.preset), "Choose a preset.");
+      check(Object.hasOwn(PRESETS, data.preset), sbsI18n("swade-better-subsystems.UI.Chooseapreset_60891676f5"));
       const name = String(data.name ?? "").trim().slice(0, 100);
-      check(name, "Name the chase.");
+      check(name, sbsI18n("swade-better-subsystems.UI.Namethechase_15a5aaf2ba"));
       state.name = name;
       state.preset = data.preset;
-      state.range = numeric(data.range, 1, 10000, "Enter a positive Range Increment.");
+      state.range = numeric(data.range, 1, 10000, sbsI18n("swade-better-subsystems.UI.EnterapositiveRangeIncrement_adea6fa174"));
       state.background = filePath(data.background);
       state.cardBack = data.cardBack === "custom" || Object.hasOwn(CARD_BACKS, data.cardBack) ? data.cardBack : DEFAULT_CARD_BACK;
       state.customCardBack = filePath(data.customCardBack ?? state.customCardBack);
-      check(state.cardBack !== "custom" || state.customCardBack, "Choose or upload an image for the custom card back.");
+      check(state.cardBack !== "custom" || state.customCardBack, sbsI18n("swade-better-subsystems.UI.Chooseoruploadanimagefor_c901f99b10"));
       state.skill = SKILLS.includes(data.skill) ? data.skill : "";
-      const volume = numeric(data.volume ?? 65, 0, 100, "Enter a volume from 0 to 100.");
+      const volume = numeric(data.volume ?? 65, 0, 100, sbsI18n("swade-better-subsystems.UI.Enteravolumefrom0to_b1369eaa42"));
       state.volume = volume / 100;
       state.sounds = Object.fromEntries(Object.keys(EVENTS).map(event => [event, filePath(data.sounds?.[event])]));
       break;
@@ -295,7 +296,7 @@ async function update(scene, request, user) {
       const values = groupData(data);
       const destination = state.cards.find(card => card.id === data.card);
       if (command === "editGroup") {
-        check(group, "Participant not found.");
+        check(group, sbsI18n("swade-better-subsystems.UI.Participantnotfound_d700c6031d"));
         Object.assign(group, values);
       } else addGroup(state, values);
       const edited = group ?? state.groups.at(-1);
@@ -303,28 +304,28 @@ async function update(scene, request, user) {
       break;
     }
     case "removeGroup":
-      check(group, "Participant not found.");
+      check(group, sbsI18n("swade-better-subsystems.UI.Participantnotfound_d700c6031d"));
       await clearChaseConditions(scene, group, true);
       leave(state, group, "stopped");
       state.groups = state.groups.filter(entry => entry.id !== group.id);
       state.order = state.order.filter(entry => entry.id !== group.id);
       break;
     case "place":
-      check(group, "Participant not found.");
+      check(group, sbsI18n("swade-better-subsystems.UI.Participantnotfound_d700c6031d"));
       place(state, group, data.card);
       break;
     case "restore":
-      check(group, "Participant not found.");
+      check(group, sbsI18n("swade-better-subsystems.UI.Participantnotfound_d700c6031d"));
       group.status = "chasing";
       record(state, `${group.name} rejoins the chase.`);
       break;
     case "track": {
-      check(state.layout === "line", "A dogfight uses a fixed 4 × 4 grid.");
+      check(state.layout === "line", sbsI18n("swade-better-subsystems.UI.Adogfightusesafixed4_6e240c9b5f"));
       const side = data.side === "left" ? "left" : "right";
       if (data.remove) {
-        check(state.cards.length > 2, "Keep at least two Chase Cards.");
+        check(state.cards.length > 2, sbsI18n("swade-better-subsystems.UI.KeepatleasttwoChaseCards_253a741682"));
         const card = side === "left" ? state.cards[0] : state.cards.at(-1);
-        check(!state.groups.some(entry => entry.card === card.id), "Move the participants off that card first.");
+        check(!state.groups.some(entry => entry.card === card.id), sbsI18n("swade-better-subsystems.UI.Movetheparticipantsoffthatcard_438ba704ac"));
         state.cards = state.cards.filter(entry => entry.id !== card.id);
         state.trackDeck.unshift(card.code);
       } else addCards(state, 1, side);
@@ -335,7 +336,7 @@ async function update(scene, request, user) {
       break;
     case "flipCard": {
       const card = state.cards.find(entry => entry.id === data.card);
-      check(card, "Chase Card not found.");
+      check(card, sbsI18n("swade-better-subsystems.UI.ChaseCardnotfound_4324398b00"));
       toggleTrackCard(state, card);
       break;
     }
@@ -343,19 +344,19 @@ async function update(scene, request, user) {
       toggleTrackPreview(state);
       break;
     case "deal": {
-      check(!active && !state.order.some(turn => turn.status === "ready"), "Finish the current round before dealing.");
+      check(!active && !state.order.some(turn => turn.status === "ready"), sbsI18n("swade-better-subsystems.UI.Finishthecurrentroundbeforedealing_fe066e69ce"));
       const traits = Object.fromEntries(live(state).map(entry => [entry.id, actorFor(entry, scene)?.system?.initiative ?? {}]));
       dealRound(state, traits);
       break;
     }
     case "activate":
-      check(state.phase === "running", "Deal initiative first.");
+      check(state.phase === "running", sbsI18n("swade-better-subsystems.UI.Dealinitiativefirst_61998b6a77"));
       startTurn(state, data.id);
       break;
     case "setCard": {
       const turn = state.order.find(entry => entry.id === data.id);
-      check(turn?.status === "ready" && !turn.started && DECK.includes(data.code), "That Action Card cannot be changed now.");
-      check(!state.order.some(entry => entry !== turn && entry.code === data.code), "That card is already assigned.");
+      check(turn?.status === "ready" && !turn.started && DECK.includes(data.code), sbsI18n("swade-better-subsystems.UI.ThatActionCardcannotbechanged_e0e4c001cf"));
+      check(!state.order.some(entry => entry !== turn && entry.code === data.code), sbsI18n("swade-better-subsystems.UI.Thatcardisalreadyassigned_985a346c16"));
       turn.code = data.code;
       state.actionDeck = state.actionDeck.filter(code => code !== data.code);
       if (data.code.endsWith("X")) state.reshuffle = true;
@@ -367,45 +368,45 @@ async function update(scene, request, user) {
       state.phase = "ended";
       state.pending = null;
       state.active = null;
-      record(state, "The GM ended the chase.", "gold");
+      record(state, sbsI18n("swade-better-subsystems.UI.TheGMendedthechase_ebe7895c78"), "gold");
       break;
     case "restart":
       for (const entry of state.groups) await clearChaseConditions(scene, entry, true);
       state = restartChase(state);
       break;
     case "clear":
-      check(state.pending, "There is no pending maneuver.");
-      record(state, "The GM cleared the pending maneuver.");
+      check(state.pending, sbsI18n("swade-better-subsystems.UI.Thereisnopendingmaneuver_a6aa4ef38b"));
+      record(state, sbsI18n("swade-better-subsystems.UI.TheGMclearedthependingmaneuver_3244ff16f6"));
       state.pending = null;
       break;
     case "damage":
-      check(state.pending?.type === "damage", "No ramming damage is pending.");
+      check(state.pending?.type === "damage", sbsI18n("swade-better-subsystems.UI.Norammingdamageispending_30244cfd14"));
       await playDamage(state);
       break;
     case "bump": {
-      check(state.phase === "running" && group?.status === "chasing" && !state.pending, "A Bump is unavailable now.");
+      check(state.phase === "running" && group?.status === "chasing" && !state.pending, sbsI18n("swade-better-subsystems.UI.ABumpisunavailablenow_6eccdf13ba"));
       const attacker = state.groups.find(entry => entry.id === data.chooser);
       check(!attacker || attacker.status === "chasing" && attacker.id !== group.id &&
-        !attacker.bumped?.includes(group.id), "That attacker already Bumped this target on this turn.");
+        !attacker.bumped?.includes(group.id), sbsI18n("swade-better-subsystems.UI.ThatattackeralreadyBumpedthistarget_a136ab8cd3"));
       state.pending = { type: "bump", id: group.id, chooser: attacker?.id, limit: 1 };
       break;
     }
     case "stop":
       check(owns(group, user, scene) && group.status === "chasing" && (user.isGM || state.active === group.id && !state.pending),
-        "You cannot stop this participant now.");
+        sbsI18n("swade-better-subsystems.UI.Youcannotstopthisparticipantnow_be71ffb741"));
       await clearChaseConditions(scene, group, true);
       record(state, `${group.name} stopped chasing.`);
       leave(state, group, "stopped");
       break;
     case "next":
     case "hold":
-      check(owns(active, user, scene) && active?.id === data.id && state.phase === "running", "You cannot end this turn.");
+      check(owns(active, user, scene) && active?.id === data.id && state.phase === "running", sbsI18n("swade-better-subsystems.UI.Youcannotendthisturn_15ea132a94"));
       finishTurn(state, command === "hold");
       if (command === "next") await clearChaseConditions(scene, active);
       break;
     case "move":
     case "pass":
-      check(["move", "bump"].includes(state.pending?.type) && canChoose(state, user, scene), "This move is unavailable.");
+      check(["move", "bump"].includes(state.pending?.type) && canChoose(state, user, scene), sbsI18n("swade-better-subsystems.UI.Thismoveisunavailable_f6e3782801"));
       if (command === "move") resolveMove(state, data.card);
       else state.pending = null;
       break;
@@ -413,27 +414,27 @@ async function update(scene, request, user) {
       const item = state.log.find(entry => entry.id === data.entry && entry.move && !entry.undone);
       const owner = state.groups.find(entry => entry.id === item?.move.group);
       check(item && (user.isGM || (item.move.choice && state.active === owner?.id &&
-        item.move.round === state.round && item.move.turn === owner.turns && owns(owner, user, scene))), "This move cannot be undone.");
+        item.move.round === state.round && item.move.turn === owner.turns && owns(owner, user, scene))), sbsI18n("swade-better-subsystems.UI.Thismovecannotbeundone_539854175b"));
       undoMove(state, item);
       break;
     }
     case "redraw": {
-      check(owns(group, user, scene) && state.phase === "running", "This Action Card cannot be redrawn.");
+      check(owns(group, user, scene) && state.phase === "running", sbsI18n("swade-better-subsystems.UI.ThisActionCardcannotberedrawn_b9e0d01934"));
       const actor = actorFor(group, scene);
       redraw(state, group);
       if (data.benny) {
         check(canSpendBenny(actor, user) && await actor.spendBenny(),
-          "This operator has no available Bennies.");
+          sbsI18n("swade-better-subsystems.UI.ThisoperatorhasnoavailableBennies_9f946c5fb5"));
       }
       break;
     }
     case "maneuver":
       check(owns(group, user, scene) && Object.hasOwn(MOVES, data.maneuver) && available(state, group, data.maneuver),
-        "This maneuver is unavailable.");
+        sbsI18n("swade-better-subsystems.UI.Thismaneuverisunavailable_132b0d0c71"));
       unrolledManeuver(state, group, data.maneuver);
       break;
     case "roll": {
-      check(owns(group, user, scene) && rollSpec(state, group, data.maneuver, data.target), "This roll is unavailable.");
+      check(owns(group, user, scene) && rollSpec(state, group, data.maneuver, data.target), sbsI18n("swade-better-subsystems.UI.Thisrollisunavailable_8b7807e2e0"));
       const result = rollResult(user, data, group, scene);
       const critical = [];
       resolveRoll(state, group, data.maneuver, data.target, result, entry => critical.push(entry));
@@ -442,7 +443,7 @@ async function update(scene, request, user) {
       break;
     }
     default:
-      throw new Error("Unknown chase command.");
+      throw new Error(sbsI18n("swade-better-subsystems.UI.Unknownchasecommand_5b4a84327a"));
   }
   state.revision++;
   if (oldBackground !== backgroundFor(state)) {
@@ -456,7 +457,7 @@ async function update(scene, request, user) {
       await syncChaseTokens(scene, state);
     } catch (error) {
       console.error(ID, error);
-      ui.notifications.warn("The board saved, but its canvas tokens could not sync. Reopen the chase to retry.");
+      ui.notifications.warn(sbsI18n("swade-better-subsystems.UI.Theboardsavedbutitscanvas_5f7e6af4ab"));
     }
   }
 }
@@ -477,8 +478,8 @@ export function syncSavedChaseTokens(scene) {
 
 function execute(request, user) {
   return enqueue(() => {
-    check(game.users.activeGM?.id === game.user.id, "The primary GM changed. Try again.");
-    check(user.isGM || user.active, "The requesting player is disconnected.");
+    check(game.users.activeGM?.id === game.user.id, sbsI18n("swade-better-subsystems.UI.TheprimaryGMchangedTryagain_ff74622643"));
+    check(user.isGM || user.active, sbsI18n("swade-better-subsystems.UI.Therequestingplayerisdisconnected_1e493db809"));
     return update(game.scenes.get(request.scene), request, user);
   });
 }
@@ -531,10 +532,10 @@ export function registerRequests() {
 
 export async function dispatch(scene, state, command, data = {}) {
   const gm = game.users.activeGM;
-  check(gm, "A GM must be connected to run the chase.");
+  check(gm, sbsI18n("swade-better-subsystems.UI.AGMmustbeconnectedto_a295c9d380"));
   const request = { scene: scene.id, revision: state.revision, id: newId(), command, data };
   if (gm.id === game.user.id) return execute(request, game.user);
-  check(!inFlight, "Wait for the GM to resolve your previous action.");
+  check(!inFlight, sbsI18n("swade-better-subsystems.UI.WaitfortheGMtoresolve_0dd4768c19"));
   inFlight = true;
   let hook, timer;
   try {
@@ -546,7 +547,7 @@ export async function dispatch(scene, state, command, data = {}) {
         if (reply.error) reject(new Error(reply.error));
         else resolve();
       });
-      timer = setTimeout(() => reject(new Error("The GM did not respond. Check the board before retrying.")), 12000);
+      timer = setTimeout(() => reject(new Error(sbsI18n("swade-better-subsystems.UI.TheGMdidnotrespondCheck_6b6580957a"))), 12000);
       game.user.setFlag(ID, REQUEST, JSON.stringify(request)).catch(reject);
     });
   } finally {
@@ -567,11 +568,11 @@ export function traitsFor(actor, skillName) {
 
 export async function rollTrait(scene, state, group, spec, trait) {
   const actor = actorFor(group, scene);
-  check(actor?.rollSkill, "Assign a SWADE character as the operator or enter the roll manually.");
-  const title = `Chase · ${spec.label}`;
+  check(actor?.rollSkill, sbsI18n("swade-better-subsystems.UI.AssignaSWADEcharacterasthe_c47053c112"));
+  const title = sbsI18n("swade-better-subsystems.UI.Chase_5abf9dea99", {p0: (spec.label)});
   // An actor may still be in another combat with an Action Card of their own.
-  const inheritedJoker = actor.hasJoker ? [{ label: "Remove combat tracker Joker", value: -2 }] : [];
-  if (group.groupRoll && !actor.isWildcard) ui.notifications.info("Use Group Roll in the SWADE dialog for these Extras.");
+  const inheritedJoker = actor.hasJoker ? [{ label: sbsI18n("swade-better-subsystems.UI.RemovecombattrackerJoker_a14ebee72a"), value: -2 }] : [];
+  if (group.groupRoll && !actor.isWildcard) ui.notifications.info(sbsI18n("swade-better-subsystems.UI.UseGroupRollintheSWADE_6257e57e87"));
   const options = { rof: 1, title, flavour: title, additionalMods: [...spec.mods, ...inheritedJoker], sbsManeuver: true };
   const [type, key] = trait.split(":");
   if (type === "attribute") return actor.rollAttribute(key, options);

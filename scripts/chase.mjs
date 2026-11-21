@@ -1,26 +1,27 @@
+import {t as sbsI18n} from "./i18n.mjs";
 export const ID = "swade-better-subsystems";
 export const ROOT = `modules/${ID}`;
 export const FLAG = "chase";
-export const CARD_BACKS = { blue: "Classic Blue", red: "Classic Red" };
+export const CARD_BACKS = { get blue() { return sbsI18n("swade-better-subsystems.UI.ClassicBlue_0060dc79c9"); }, get red() { return sbsI18n("swade-better-subsystems.UI.ClassicRed_f33b0dfe7f"); } };
 export const DEFAULT_CARD_BACK = "blue";
 export const PRESETS = {
-  foot: { label: "Foot or Bike", skill: "Athletics", range: 5 },
-  mount: { label: "Mount or Wagon", skill: "Riding", range: 5 },
-  cars: { label: "Vehicle", skill: "Driving", range: 5 },
-  airplanes: { label: "Airplane or Spaceship", skill: "Piloting", range: 25 },
-  watercraft: { label: "Watercraft", skill: "Boating", range: 25 }
+  foot: { get label() { return sbsI18n("swade-better-subsystems.UI.FootorBike_4e21fa2857"); }, get skill() { return sbsI18n("swade-better-subsystems.UI.Athletics_ec1345a87f"); }, range: 5 },
+  mount: { get label() { return sbsI18n("swade-better-subsystems.UI.MountorWagon_e79a06ec69"); }, get skill() { return sbsI18n("swade-better-subsystems.UI.Riding_e9d7b76127"); }, range: 5 },
+  cars: { get label() { return sbsI18n("swade-better-subsystems.UI.Vehicle_a62394ba4a"); }, get skill() { return sbsI18n("swade-better-subsystems.UI.Driving_d61f3033cb"); }, range: 5 },
+  airplanes: { get label() { return sbsI18n("swade-better-subsystems.UI.AirplaneorSpaceship_ca67d8a70c"); }, get skill() { return sbsI18n("swade-better-subsystems.UI.Piloting_025fbd244e"); }, range: 25 },
+  watercraft: { get label() { return sbsI18n("swade-better-subsystems.UI.Watercraft_ca6e914331"); }, get skill() { return sbsI18n("swade-better-subsystems.UI.Boating_18761524b7"); }, range: 25 }
 };
 export const EVENTS = {
-  deal: "Deal an initiative round", flip: "Reveal a Chase Card", move: "Move a participant",
-  complication: "Trigger a complication", impact: "Collision or critical failure", flee: "Escape the chase"
+  get deal() { return sbsI18n("swade-better-subsystems.UI.Dealaninitiativeround_1ba7a05027"); }, get flip() { return sbsI18n("swade-better-subsystems.UI.RevealaChaseCard_d6ac9b8060"); }, get move() { return sbsI18n("swade-better-subsystems.UI.Moveaparticipant_a68893c36e"); },
+  get complication() { return sbsI18n("swade-better-subsystems.UI.Triggeracomplication_ba24ac26e2"); }, get impact() { return sbsI18n("swade-better-subsystems.UI.Collisionorcriticalfailure_15c1b3f705"); }, get flee() { return sbsI18n("swade-better-subsystems.UI.Escapethechase_2c7c527535"); }
 };
-export const SKILLS = ["Athletics", "Driving", "Piloting", "Riding", "Boating"];
+export const SKILLS = [sbsI18n("swade-better-subsystems.UI.Athletics_ec1345a87f"), sbsI18n("swade-better-subsystems.UI.Driving_d61f3033cb"), sbsI18n("swade-better-subsystems.UI.Piloting_025fbd244e"), sbsI18n("swade-better-subsystems.UI.Riding_e9d7b76127"), sbsI18n("swade-better-subsystems.UI.Boating_18761524b7")];
 export const SUITS = {
-  C: { symbol: "♣", name: "Clubs", priority: 1, mod: -2, penalty: "critical" },
-  D: { symbol: "♦", name: "Diamonds", priority: 2, red: true, mod: -2, penalty: "bump" },
-  H: { symbol: "♥", name: "Hearts", priority: 3, red: true, mod: 0, penalty: "bump" },
-  S: { symbol: "♠", name: "Spades", priority: 4, mod: 0, penalty: "critical" },
-  X: { symbol: "★", name: "Joker", priority: 5, mod: 2, penalty: "bump2" }
+  C: { symbol: "♣", get name() { return sbsI18n("swade-better-subsystems.UI.Clubs_98348a9036"); }, priority: 1, mod: -2, penalty: "critical" },
+  D: { symbol: "♦", get name() { return sbsI18n("swade-better-subsystems.UI.Diamonds_dc95f33b58"); }, priority: 2, red: true, mod: -2, penalty: "bump" },
+  H: { symbol: "♥", get name() { return sbsI18n("swade-better-subsystems.UI.Hearts_a061d6997c"); }, priority: 3, red: true, mod: 0, penalty: "bump" },
+  S: { symbol: "♠", get name() { return sbsI18n("swade-better-subsystems.UI.Spades_5612e4b8ae"); }, priority: 4, mod: 0, penalty: "critical" },
+  X: { symbol: "★", get name() { return sbsI18n("swade-better-subsystems.UI.Joker_d7439d3523"); }, priority: 5, mod: 2, penalty: "bump2" }
 };
 export const LAST_CARD = 54;
 const RANKS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
@@ -28,24 +29,24 @@ export const DECK = [
   ...["C", "D", "H", "S"].flatMap(suit => RANKS.map(rank => rank + suit)), "1X", "2X"
 ];
 export const MOVES = {
-  changeFree: { title: "Change Position", action: "F", roll: true,
-    detail: "Roll a maneuvering Trait once per turn. Move up to one Chase Card on a success or two on a raise. The Action version adds +2. If boarded, roll to break free. A raise also allows one card of movement." },
-  changeAction: { title: "Change Position +2", action: "A", roll: true, help: "changeFree" },
-  drop: { title: "Drop Back", action: "F",
-    detail: "In a linear chase, drop back one or two Chase Cards without a roll. This uses your Change Position for the turn." },
-  evadeFree: { title: "Evade", action: "F",
-    detail: "Until your next turn, attacks made against or by you, your vehicle, or its crew take −2. The Action version increases the penalty to −4. Use once per round." },
-  evadeAction: { title: "Evade −4", action: "A", help: "evadeFree" },
-  steady: { title: "Hold Steady", action: "F",
-    detail: "You and your crew ignore Running and Unstable Platform. Attacks against you, your vehicle, and its occupants gain +2 until your next turn. This bonus does not stack with Vulnerable." },
-  flee: { title: "Flee", action: "A", roll: true,
-    detail: "Attempt to escape when you are at least four cards from your nearest opponent. Roll at −4 from four cards away, −2 from five, or without a distance penalty from six or more. Escape on a success." },
-  force: { title: "Force", action: "A", roll: true,
-    detail: "Choose a participant on your card and make an opposed roll. A win lets you Bump them one card. A raise also gives the defender a critical maneuvering failure. The GM can allow another Trait." },
-  ram: { title: "Ram", action: "A", roll: true,
-    detail: "Make an opposed maneuvering roll against a participant on your card. If you win, each participant deals damage to the other based on Scale, Toughness, and the attacker's speed. A raise adds d6 to the attacker's damage." },
-  board: { title: "Board", action: "A", roll: true,
-    detail: "Make an opposed maneuvering roll against a participant on your card. A win lets you board them. Their operator can try to Change Position to break free, at −4 if restrained." }
+  changeFree: { get title() { return sbsI18n("swade-better-subsystems.UI.ChangePosition_40f28e95e9"); }, action: "F", roll: true,
+    get detail() { return sbsI18n("swade-better-subsystems.UI.RollamaneuveringTraitonceper_4bc96b28c0"); } },
+  changeAction: { get title() { return sbsI18n("swade-better-subsystems.UI.ChangePosition2_6ada0c11eb"); }, action: "A", roll: true, get help() { return sbsI18n("swade-better-subsystems.UI.changeFree_6c4f3132dd"); } },
+  drop: { get title() { return sbsI18n("swade-better-subsystems.UI.DropBack_e3c4c63d85"); }, action: "F",
+    get detail() { return sbsI18n("swade-better-subsystems.UI.Inalinearchasedropback_d22d4870ad"); } },
+  evadeFree: { get title() { return sbsI18n("swade-better-subsystems.UI.Evade_53e75daf07"); }, action: "F",
+    get detail() { return sbsI18n("swade-better-subsystems.UI.Untilyournextturnattacksmade_a213d08f5a"); } },
+  evadeAction: { get title() { return sbsI18n("swade-better-subsystems.UI.Evade4_c7c6a10998"); }, action: "A", get help() { return sbsI18n("swade-better-subsystems.UI.evadeFree_0b1809317c"); } },
+  steady: { get title() { return sbsI18n("swade-better-subsystems.UI.HoldSteady_8923414e94"); }, action: "F",
+    get detail() { return sbsI18n("swade-better-subsystems.UI.YouandyourcrewignoreRunning_2ff98cb85a"); } },
+  flee: { get title() { return sbsI18n("swade-better-subsystems.UI.Flee_4c629e5d13"); }, action: "A", roll: true,
+    get detail() { return sbsI18n("swade-better-subsystems.UI.Attempttoescapewhenyouare_55be77ede4"); } },
+  force: { get title() { return sbsI18n("swade-better-subsystems.UI.Force_cfda1755ff"); }, action: "A", roll: true,
+    get detail() { return sbsI18n("swade-better-subsystems.UI.Chooseaparticipantonyourcard_448d11dab1"); } },
+  ram: { get title() { return sbsI18n("swade-better-subsystems.UI.Ram_76e11af94d"); }, action: "A", roll: true,
+    get detail() { return sbsI18n("swade-better-subsystems.UI.Makeanopposedmaneuveringrollagainst_f8d4077f9e"); } },
+  board: { get title() { return sbsI18n("swade-better-subsystems.UI.Board_4816cbfd74"); }, action: "A", roll: true,
+    get detail() { return sbsI18n("swade-better-subsystems.UI.Makeanopposedmaneuveringrollagainst_685843be8a"); } }
 };
 
 export const newId = () => Array.from(crypto.getRandomValues(new Uint32Array(3)), n => n.toString(36)).join("-");
@@ -67,11 +68,11 @@ export function cardInfo(code) {
   const suit = code?.at(-1);
   const suitInfo = SUITS[suit];
   if (!suitInfo) return null;
-  const rank = suit === "X" ? "Joker" : code.slice(0, -1);
+  const rank = suit === "X" ? sbsI18n("swade-better-subsystems.UI.Joker_d7439d3523") : code.slice(0, -1);
   return {
     ...suitInfo, rank, suit, red: suit === "X" ? code === "1X" : !!suitInfo.red,
     order: suit === "X" ? 150 : (RANKS.indexOf(rank) + 2) * 10 + suitInfo.priority,
-    label: suit === "X" ? "Joker" : `${rank} of ${suitInfo.name}`,
+    label: suit === "X" ? sbsI18n("swade-better-subsystems.UI.Joker_d7439d3523") : `${rank} of ${suitInfo.name}`,
     short: suit === "X" ? "★" : `${rank}${suitInfo.symbol}`
   };
 }
@@ -115,7 +116,7 @@ export function restartChase(state) {
   return fresh;
 }
 
-export function record(state, text, tone = "normal") {
+export function record(state, text, tone = sbsI18n("swade-better-subsystems.UI.normal_317b32c143")) {
   const item = { id: newId(), round: state.round, text, tone };
   state.log.unshift(item);
   state.log.length = Math.min(30, state.log.length);
@@ -126,8 +127,8 @@ export function effect(state, key) {
   if (!state.effects.includes(key)) state.effects.push(key);
 }
 
-export function addCards(state, count, side = "right") {
-  if (state.cards.length + count > LAST_CARD) throw new Error("The track deck has no more cards.");
+export function addCards(state, count, side = sbsI18n("swade-better-subsystems.UI.right_27042f4e6e")) {
+  if (state.cards.length + count > LAST_CARD) throw new Error(sbsI18n("swade-better-subsystems.UI.Thetrackdeckhasnomore_a2824c505e"));
   if (state.trackDeck.length < count) {
     state.trackDeck = shuffle(DECK.filter(code => !state.cards.some(card => card.code === code)));
   }
@@ -139,7 +140,7 @@ export function addCards(state, count, side = "right") {
 }
 
 export function shuffleTrack(state) {
-  if (state.pending) throw new Error("Resolve the pending maneuver before shuffling.");
+  if (state.pending) throw new Error(sbsI18n("swade-better-subsystems.UI.Resolvethependingmaneuverbeforeshuffling_33f52c9ce7"));
   const deck = shuffle(DECK);
   for (const card of state.cards) {
     card.code = deck.pop();
@@ -149,7 +150,7 @@ export function shuffleTrack(state) {
   state.trackDeck = deck;
   state.trackDeal = newId();
   state.showCards = false;
-  record(state, "The GM shuffled the Chase Cards.");
+  record(state, sbsI18n("swade-better-subsystems.UI.TheGMshuffledtheChaseCards_3452921b8a"));
 }
 
 export function cardFaceUp(state, card) {
@@ -187,7 +188,7 @@ export function distance(state, from, to) {
 
 export function place(state, group, destination, announce = true) {
   const card = state.cards.find(entry => entry.id === destination);
-  if (!card) throw new Error("Choose a card on the chase track.");
+  if (!card) throw new Error(sbsI18n("swade-better-subsystems.UI.Chooseacardonthechase_0d719a6206"));
   if (group.card === destination) return;
   const from = group.card;
   group.card = destination;
@@ -204,7 +205,7 @@ export function undoMove(state, item) {
   const group = live(state).find(entry => entry.id === move?.group);
   const latest = state.log.find(entry => !entry.undone && entry.move?.group === group?.id && entry.move);
   if (!group || latest !== item || group.card !== move.to || indexOf(state, move.from) < 0) {
-    throw new Error("This move can no longer be undone.");
+    throw new Error(sbsI18n("swade-better-subsystems.UI.Thismovecannolongerbe_644ab90120"));
   }
   group.card = move.from;
   item.undone = true;
@@ -216,7 +217,7 @@ export function undoMove(state, item) {
 }
 
 export function addGroup(state, group) {
-  if (state.groups.length >= 24) throw new Error("A chase can have up to 24 independent groups.");
+  if (state.groups.length >= 24) throw new Error(sbsI18n("swade-better-subsystems.UI.Achasecanhaveupto_040f79e52e"));
   state.groups.push({
     id: newId(), status: "chasing", card: state.cards[0].id, changed: false,
     evade: 0, evadeRound: 0, steady: false, grappled: null, restrained: false, turns: 0,
@@ -246,9 +247,9 @@ function deal(state, traits) {
 }
 
 export function dealRound(state, initiative = {}) {
-  if (state.phase === "ended") throw new Error("This chase has ended.");
-  if (!live(state).length) throw new Error("Add at least one participant before dealing a round.");
-  if (state.pending) throw new Error("Resolve or clear the current maneuver before dealing.");
+  if (state.phase === "ended") throw new Error(sbsI18n("swade-better-subsystems.UI.Thischasehasended_59e469abcf"));
+  if (!live(state).length) throw new Error(sbsI18n("swade-better-subsystems.UI.Addatleastoneparticipantbefore_31f88a6bd8"));
+  if (state.pending) throw new Error(sbsI18n("swade-better-subsystems.UI.Resolveorclearthecurrentmaneuver_0975f71f49"));
   if (state.phase === "setup") state.startingTrack = startingTrack(state);
   const held = new Set(state.order.filter(entry => entry.status === "held").map(entry => entry.id));
   if (state.reshuffle) state.actionDeck = shuffle(DECK);
@@ -275,13 +276,13 @@ export function sortOrder(state) {
 }
 
 export function startTurn(state, id) {
-  if (state.pending) throw new Error("Resolve or clear the current maneuver first.");
+  if (state.pending) throw new Error(sbsI18n("swade-better-subsystems.UI.Resolveorclearthecurrentmaneuver_eda1a7b716"));
   const entry = state.order.find(turn => turn.id === id);
-  if (!entry || !["ready", "held"].includes(entry.status)) throw new Error("This turn is unavailable.");
+  if (!entry || !["ready", "held"].includes(entry.status)) throw new Error(sbsI18n("swade-better-subsystems.UI.Thisturnisunavailable_eb4c398aee"));
   const interrupted = state.order.find(turn => turn.id === state.active);
   if (interrupted?.status === "active") interrupted.status = "ready";
   const actor = live(state).find(group => group.id === id);
-  if (!actor) throw new Error("This participant has left the chase.");
+  if (!actor) throw new Error(sbsI18n("swade-better-subsystems.UI.Thisparticipanthasleftthechase_e1f06f12a0"));
   state.active = id;
   entry.status = "active";
   if (entry.started) return;
@@ -310,7 +311,7 @@ export function redraw(state, group) {
   const turn = state.order.find(entry => entry.id === group.id);
   if (!turn?.code || !["ready", "active"].includes(turn.status) ||
       (turn.status === "active" && state.pending && state.pending.type !== "complication")) {
-    throw new Error("This Action Card cannot be redrawn now.");
+    throw new Error(sbsI18n("swade-better-subsystems.UI.ThisActionCardcannotberedrawn_9b68d6ad1f"));
   }
   if (state.pending?.type === "complication" && state.pending.id === group.id) state.pending = null;
   turn.code = deal(state, {});
@@ -326,10 +327,10 @@ function startNext(state) {
 }
 
 export function finishTurn(state, hold = false) {
-  if (state.pending) throw new Error("Resolve or clear the current maneuver first.");
+  if (state.pending) throw new Error(sbsI18n("swade-better-subsystems.UI.Resolveorclearthecurrentmaneuver_eda1a7b716"));
   const entry = state.order.find(turn => turn.id === state.active);
-  if (!entry) throw new Error("There is no active turn.");
-  if (hold && entry.heldOnce) throw new Error("This participant already went on Hold this round.");
+  if (!entry) throw new Error(sbsI18n("swade-better-subsystems.UI.Thereisnoactiveturn_7dbf83a33f"));
+  if (hold && entry.heldOnce) throw new Error(sbsI18n("swade-better-subsystems.UI.ThisparticipantalreadywentonHold_d490aa78d9"));
   entry.status = hold ? "held" : "done";
   if (hold) {
     entry.heldOnce = true;
@@ -354,7 +355,7 @@ export function leave(state, group, status) {
 
 export function available(state, group, maneuver) {
   if (state.phase !== "running" || state.active !== group?.id || state.pending || !group || group.status !== "chasing" || group.lostTurn) return false;
-  if (group.grappled && !["changeFree", "changeAction"].includes(maneuver)) return false;
+  if (group.grappled && ![sbsI18n("swade-better-subsystems.UI.changeFree_6c4f3132dd"), sbsI18n("swade-better-subsystems.UI.changeAction_12d42311f3")].includes(maneuver)) return false;
   if (maneuver === "changeFree" || maneuver === "changeAction") return !group.changed;
   if (maneuver === "drop") return !group.changed && state.layout === "line";
   if (maneuver.startsWith("evade")) return group.evadeRound !== state.round;
@@ -383,30 +384,30 @@ export function rollSpec(state, group, maneuver, target) {
   const add = (label, value) => { if (value) mods.push({ label, value }); };
   add("Handling", group.handling);
   const action = state.order.find(entry => entry.id === group.id);
-  if (action?.code?.endsWith("X")) add("Chase Joker", 2);
+  if (action?.code?.endsWith("X")) add(sbsI18n("swade-better-subsystems.UI.ChaseJoker_b74eeac446"), 2);
   if (maneuver === "complication") {
     if (state.pending?.type !== maneuver || state.pending.id !== group.id) return null;
     add(state.pending.suit + " complication", state.pending.mod);
-    return { label: "Complication", mods };
+    return { label: sbsI18n("swade-better-subsystems.UI.Complication_de3b942e7a"), mods };
   }
   if (maneuver === "defend") {
     if (state.pending?.type !== "oppose" || state.pending.target !== group.id) return null;
-    return { label: `Defend against ${MOVES[state.pending.maneuver].title}`, mods };
+    return { label: sbsI18n("swade-better-subsystems.UI.Defendagainst_ef93db6cd4", {p0: (MOVES[state.pending.maneuver].title)}), mods };
   }
   if (!MOVES[maneuver] || !available(state, group, maneuver)) return null;
-  if (["drop", "evadeFree", "evadeAction", "steady"].includes(maneuver)) return null;
+  if (["drop", sbsI18n("swade-better-subsystems.UI.evadeFree_0b1809317c"), sbsI18n("swade-better-subsystems.UI.evadeAction_65ca4443e8"), "steady"].includes(maneuver)) return null;
   if (["force", "ram", "board"].includes(maneuver) && !foesOnCard(state, group).some(other => other.id === target)) return null;
   if (maneuver.startsWith("change")) {
-    if (maneuver === "changeAction") add("Change Position as an action", 2);
-    add("Speed advantage", maneuverBonus(state, group));
+    if (maneuver === "changeAction") add(sbsI18n("swade-better-subsystems.UI.ChangePositionasanaction_3aba46c8e5"), 2);
+    add(sbsI18n("swade-better-subsystems.UI.Speedadvantage_c9c730ca43"), maneuverBonus(state, group));
     if (group.grappled && group.restrained) add("Restrained", -4);
   }
-  if (maneuver === "flee") add("Escape distance", Math.min(0, (closestFoe(state, group) - 6) * 2));
+  if (maneuver === "flee") add(sbsI18n("swade-better-subsystems.UI.Escapedistance_5234bc0ca4"), Math.min(0, (closestFoe(state, group) - 6) * 2));
   return { label: MOVES[maneuver].title, mods };
 }
 
 export function unrolledManeuver(state, group, maneuver) {
-  if (!available(state, group, maneuver)) throw new Error("This maneuver is unavailable.");
+  if (!available(state, group, maneuver)) throw new Error(sbsI18n("swade-better-subsystems.UI.Thismaneuverisunavailable_132b0d0c71"));
   if (maneuver === "drop") {
     group.changed = true;
     state.pending = { type: "move", id: group.id, limit: 2, backOnly: true };
@@ -417,14 +418,14 @@ export function unrolledManeuver(state, group, maneuver) {
     group.evade = maneuver === "evadeFree" ? -2 : -4;
     group.evadeRound = state.round;
     record(state, `${group.name} evades. Attacks in either direction take ${signed(group.evade)}.`);
-  } else throw new Error("This maneuver requires a roll.");
+  } else throw new Error(sbsI18n("swade-better-subsystems.UI.Thismaneuverrequiresaroll_c8b1150108"));
 }
 
 export function resolveRoll(state, group, maneuver, target, result, consequence) {
   const spec = rollSpec(state, group, maneuver, target);
-  if (!spec) throw new Error("This roll is no longer available.");
+  if (!spec) throw new Error(sbsI18n("swade-better-subsystems.UI.Thisrollisnolongeravailable_43b63f949b"));
   if (!Number.isFinite(result?.total) || Math.abs(result.total) > 10000 || typeof result.critical !== "boolean") {
-    throw new Error("Enter a valid roll total.");
+    throw new Error(sbsI18n("swade-better-subsystems.UI.Enteravalidrolltotal_494a36027d"));
   }
   const { total, critical } = result;
   const success = !critical && total >= 4;
@@ -444,7 +445,7 @@ export function resolveRoll(state, group, maneuver, target, result, consequence)
     if (pending.maneuver === "board") {
       group.grappled = attacker.id;
       group.restrained = !!group.boardingRestraint;
-      record(state, `${attacker.name} boarded ${group.name}.${margin >= 4 ? " The defenders do not start on Hold." : " Designated defenders may start on Hold."}`, "gold");
+      record(state, `${attacker.name} boarded ${group.name}.${margin >= 4 ? sbsI18n("swade-better-subsystems.UI.Thedefendersdonotstarton_0217593146") : sbsI18n("swade-better-subsystems.UI.DesignateddefendersmaystartonHold_7fd7b93f1e")}`, "gold");
     }
     if (pending.maneuver === "ram") {
       effect(state, "impact");
@@ -462,7 +463,7 @@ export function resolveRoll(state, group, maneuver, target, result, consequence)
     return;
   }
   if (maneuver.startsWith("change")) group.changed = true;
-  record(state, `${group.name} · ${spec.label} · ${total} · ${critical ? "Critical failure" : success ? total >= 8 ? "Raise" : "Success" : "Failure"}.`, critical ? "danger" : "normal");
+  record(state, `${group.name} · ${spec.label} · ${total} · ${critical ? sbsI18n("swade-better-subsystems.UI.Criticalfailure_bbdaf0a2a4") : success ? total >= 8 ? sbsI18n("swade-better-subsystems.UI.Raise_0fd3685adc") : sbsI18n("swade-better-subsystems.UI.Success_c88a0b9074") : sbsI18n("swade-better-subsystems.UI.Failure_7031edbcf9")}.`, critical ? "danger" : "normal");
   if (maneuver === "complication") {
     const pending = state.pending;
     state.order.find(turn => turn.id === group.id).complicationResolved = true;
@@ -511,7 +512,7 @@ export function destinations(state) {
 
 export function resolveMove(state, destination) {
   const option = destinations(state).find(space => space.id === destination);
-  if (!option) throw new Error("That card is out of reach.");
+  if (!option) throw new Error(sbsI18n("swade-better-subsystems.UI.Thatcardisoutofreach_57892a47ef"));
   const group = state.groups.find(entry => entry.id === state.pending.id);
   let index = option.index;
   if (index < 0) {

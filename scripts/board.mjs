@@ -1,3 +1,4 @@
+import {t as sbsI18n, a as sbsI18nAttribute} from "./i18n.mjs";
 import { PRESETS, MOVES, cardInfo, cardFaceUp, backgroundFor, cardBackFor, live, current, distance, destinations, available, signed } from "./chase.mjs";
 import { getChase, esc, owns, actorFor, canChoose, skillFor, dispatch, notifyError, actorDefaults } from "./foundry.mjs";
 import { participantActor, sceneToken, sourceDocument, tokenInfo } from "./actors.mjs";
@@ -13,7 +14,7 @@ const attributes = data => Object.entries(data ?? {}).filter(([, value]) => valu
 const button = (action, label, { symbol, only = false, data, disabled = false } = {}) =>
   `<button type="button" data-do="${action}"${attributes(data)} ${disabled ? "disabled" : ""}
     ${only ? `title="${esc(label)}" aria-label="${esc(label)}"` : ""}>${symbol ? icon(symbol) : ""}${only ? "" : esc(label)}</button>`;
-const phaseLabel = { setup: "Setup", running: "In progress", ended: "Finished" };
+const phaseLabel = { get setup() { return sbsI18n("swade-better-subsystems.UI.Setup_7013af4c42"); }, get running() { return sbsI18n("swade-better-subsystems.UI.Inprogress_c1f88e9d6c"); }, get ended() { return sbsI18n("swade-better-subsystems.UI.Finished_7804f7a79a"); } };
 const mime = "application/x-sbs-participant";
 let swadeDeckArt;
 
@@ -39,7 +40,7 @@ export class ChaseBoard extends ApplicationV2 {
   static DEFAULT_OPTIONS = {
     id: "sbs-chase-board",
     classes: ["sbs-app", "sbs-chase-theme", "swade", "swade-application"],
-    window: { title: "Chase Board", icon: "fa-solid fa-route", resizable: true }
+    window: { get title() { return sbsI18n("swade-better-subsystems.UI.ChaseBoard_96e2ee825f"); }, icon: "fa-solid fa-route", resizable: true }
   };
 
   #focused = null;
@@ -70,40 +71,40 @@ export class ChaseBoard extends ApplicationV2 {
     const deal = gm && state.phase !== "ended" && !active && live(state).length;
     app.innerHTML = `
       <header class="sbs-header">
-        <div><h1>${esc(state.name)}</h1><small>${preset.label} · ${state.range}″ per card</small></div>
+        <div><h1>${esc(state.name)}</h1><small>${sbsI18n("swade-better-subsystems.UI.percard_7dbed9f74e", {p0: (preset.label), p1: (state.range)})}</small></div>
         <div class="sbs-buttons">
-          ${gm && state.phase !== "ended" ? button("present", this.scene.active ? "Bring Players" : "Present to Players", { symbol: "users" }) : ""}
-          ${gm ? button("settings", "Chase Settings", { symbol: "gear", only: true }) : ""}
-          ${gm ? button("restart", "Restart", { symbol: "rotate-left" }) : ""}
-          ${gm && state.phase !== "ended" ? button("end", "End Chase", { symbol: "flag-checkered" }) : ""}
-          ${state.phase === "ended" ? button("manager", "Return to Chase Manager", { symbol: "arrow-left" }) : ""}
+          ${gm && state.phase !== "ended" ? button("present", this.scene.active ? sbsI18n("swade-better-subsystems.UI.BringPlayers_2ade721bba") : sbsI18n("swade-better-subsystems.UI.PresenttoPlayers_a1a5c3a7bd"), { symbol: "users" }) : ""}
+          ${gm ? button("settings", sbsI18n("swade-better-subsystems.UI.ChaseSettings_aa870a036b"), { symbol: "gear", only: true }) : ""}
+          ${gm ? button("restart", sbsI18n("swade-better-subsystems.UI.Restart_6b983a81e5"), { symbol: "rotate-left" }) : ""}
+          ${gm && state.phase !== "ended" ? button("end", sbsI18n("swade-better-subsystems.UI.EndChase_8c1732e5bf"), { symbol: "flag-checkered" }) : ""}
+          ${state.phase === "ended" ? button("manager", sbsI18n("swade-better-subsystems.UI.ReturntoChaseManager_926fe088fd"), { symbol: "arrow-left" }) : ""}
         </div>
       </header>
       <div class="sbs-main">
         <div class="sbs-field-column">
           <fieldset class="sbs-field">
-            <legend>${state.layout === "grid" ? "Dogfight" : "Chase Track"}</legend>
-            <section class="sbs-stage" aria-label="Chase track">
+            <legend>${state.layout === "grid" ? sbsI18n("swade-better-subsystems.UI.Dogfight_d47b1a4208") : sbsI18n("swade-better-subsystems.UI.ChaseTrack_85d75bec9c")}</legend>
+            <section class="sbs-stage" aria-label="${sbsI18nAttribute("swade-better-subsystems.UI.Chasetrack_2770a9df43")}">
               <img class="sbs-backdrop" src="${esc(backgroundFor(state))}" alt="" draggable="false">
               ${this.#track(state, art)}
             </section>
             <div class="sbs-track-controls">
               <small>${state.pending && ["move", "bump"].includes(state.pending.type) && this.#canChoose(state)
-                ? "Choose a highlighted card" : state.layout === "grid" ? "Orthogonal movement" : "Rear to front"}</small>
+                ? sbsI18n("swade-better-subsystems.UI.Chooseahighlightedcard_2a268c867c") : state.layout === "grid" ? sbsI18n("swade-better-subsystems.UI.Orthogonalmovement_43b1792432") : ""}</small>
               ${gm ? `<div class="sbs-buttons">
-                ${button("manageCards", "Manage Cards", { symbol: "cards" })}
-                ${button("addGroup", "Add Participant", { symbol: "plus" })}
+                ${button("manageCards", sbsI18n("swade-better-subsystems.UI.ManageCards_067b7ffbbc"), { symbol: "cards" })}
+                ${button("addGroup", sbsI18n("swade-better-subsystems.UI.AddParticipant_4d22ff5d34"), { symbol: "plus" })}
               </div>` : ""}
             </div>
           </fieldset>
           <div class="sbs-console">${this.#actions(state, active)}${this.#inspector(state, focused)}</div>
         </div>
         <aside class="sbs-side">
-          <fieldset><legend>${state.round ? `Round ${state.round}` : "Initiative"}</legend>
+          <fieldset><legend>${state.round ? `Round ${state.round}` : sbsI18n("swade-better-subsystems.UI.Initiative_3e687de48a")}</legend>
             ${this.#turns(state, art, focused?.id)}
-            ${deal ? button("deal", state.round ? "Deal Next Round" : "Deal Round 1", { symbol: "layer-group" }) : ""}
+            ${deal ? button("deal", state.round ? sbsI18n("swade-better-subsystems.UI.DealNextRound_4401b05d50") : sbsI18n("swade-better-subsystems.UI.DealRound1_ff1c78383e"), { symbol: "layer-group" }) : ""}
           </fieldset>
-          <fieldset class="sbs-activity"><legend>Activity</legend>${this.#activity(state)}</fieldset>
+          <fieldset class="sbs-activity"><legend>${sbsI18n("swade-better-subsystems.UI.Activity_38da1505ca")}</legend>${this.#activity(state)}</fieldset>
         </aside>
       </div>`;
     return app;
@@ -117,7 +118,7 @@ export class ChaseBoard extends ApplicationV2 {
     const markers = Map.groupBy(live(state), group => group.card);
     const targeted = new Set([...game.user.targets].map(token => tokenInfo(token.document)?.group));
     const extension = choice => `<article class="sbs-slot sbs-extension" data-drop="${esc(choice.id)}">
-      ${button("move", "Add Card", { symbol: "plus", data: { card: choice.id } })}
+      ${button("move", sbsI18n("swade-better-subsystems.UI.AddCard_82f87079c6"), { symbol: "plus", data: { card: choice.id } })}
     </article>`;
     const left = destinationsForUser.filter(choice => choice.index < 0).sort((a, b) => a.index - b.index).map(extension).join("");
     const right = destinationsForUser.filter(choice => choice.index >= state.cards.length).map(extension).join("");
@@ -128,14 +129,14 @@ export class ChaseBoard extends ApplicationV2 {
         const info = faceUp ? cardInfo(card.code) : null;
         const groups = markers.get(card.id) ?? [];
         const target = destinationsForUser.some(choice => choice.id === card.id);
-        const label = `Card ${index + 1} · ${info?.label ?? "Face down"}`;
+        const label = sbsI18n("swade-better-subsystems.UI.Card_c9caedb679", {p0: (index + 1), p1: (info?.label ?? sbsI18n("swade-better-subsystems.UI.Facedown_1702acf239"))});
         const image = `<img class="sbs-card-art" src="${esc(faceUp ? art.get(card.code) : back)}" alt="${esc(label)}" draggable="false">`;
-        const action = gm ? "flipCard" : target ? "move" : null;
-        const title = gm ? `${faceUp ? "Hide" : "Reveal"} Card ${index + 1}` : target ? "Move here" : label;
+        const action = gm ? sbsI18n("swade-better-subsystems.UI.flipCard_64de4ced7e") : target ? "move" : null;
+        const title = gm ? `${faceUp ? sbsI18n("swade-better-subsystems.UI.Hide_ac20a57bfd") : sbsI18n("swade-better-subsystems.UI.Reveal_36b830bdb4")} Card ${index + 1}` : target ? sbsI18n("swade-better-subsystems.UI.Movehere_56f1247777") : label;
         return `<article class="sbs-slot ${target ? "destination" : ""}" data-drop="${card.id}">
           ${gm && target ? `<button type="button" class="sbs-slot-number sbs-destination-control" data-do="move" data-card="${card.id}"
-            title="Move to Card ${index + 1}" aria-label="Move to Card ${index + 1}">Card ${index + 1} ${icon("arrow-right")}</button>`
-            : `<small class="sbs-slot-number">Card ${index + 1}</small>`}
+            title="${sbsI18nAttribute("swade-better-subsystems.UI.MovetoCard_565dd8aaf5", {p0: (index + 1)})}" aria-label="${sbsI18nAttribute("swade-better-subsystems.UI.MovetoCard_565dd8aaf5", {p0: (index + 1)})}">${sbsI18n("swade-better-subsystems.UI.Card_5f4fddc00c", {p0: (index + 1), p1: (icon("arrow-right"))})}</button>`
+            : `<small class="sbs-slot-number">${sbsI18n("swade-better-subsystems.UI.Card_5790188811", {p0: (index + 1)})}</small>`}
           ${action ? `<button type="button" class="sbs-card" data-do="${action}" data-card="${card.id}" data-face="${faceUp}"
             title="${esc(title)}" aria-label="${esc(`${title} · ${label}`)}">${image}</button>`
             : `<div class="sbs-card" data-card="${card.id}" data-face="${faceUp}" title="${esc(label)}">${image}</div>`}
@@ -144,7 +145,7 @@ export class ChaseBoard extends ApplicationV2 {
               data-do="focus" data-id="${group.id}" ${gm || choose && state.pending?.id === group.id ? 'draggable="true"' : ""}
               title="${esc(group.name)}" aria-label="${esc(group.name)}">${avatar(group)}</button>`).join("")}
             ${gm && !groups.length && state.phase === "setup" ? `<button type="button" class="sbs-slot-add"
-              data-do="addGroup" data-card="${card.id}" aria-label="Add participant to Card ${index + 1}" title="Add participant here">${icon("plus")}</button>` : ""}
+              data-do="addGroup" data-card="${card.id}" aria-label="${sbsI18nAttribute("swade-better-subsystems.UI.AddparticipanttoCard_d8536a062d", {p0: (index + 1)})}" title="${sbsI18nAttribute("swade-better-subsystems.UI.Addparticipanthere_8e5414fa62")}">${icon("plus")}</button>` : ""}
           </div>
         </article>`;
       }).join("")}
@@ -157,13 +158,13 @@ export class ChaseBoard extends ApplicationV2 {
     const entries = [
       ...state.order, ...state.groups.filter(group => !state.order.some(turn => turn.id === group.id)).map(group => ({ id: group.id }))
     ];
-    if (!entries.length) return '<p class="hint">Add participants or drop actors onto the track.</p>';
+    if (!entries.length) return `<p class="hint">${sbsI18n("swade-better-subsystems.UI.Addparticipantsordropactorsonto_65e242828b")}</p>`;
     return `<ol class="sbs-order plain" data-round="${state.round}">${entries.map(turn => {
       const group = state.groups.find(entry => entry.id === turn.id);
       const isActive = state.active === group.id;
       const card = cardInfo(turn.code);
-      const status = group.status !== "chasing" ? group.status : isActive ? "Acting"
-        : turn.status === "held" ? "On Hold" : turn.status === "done" ? "Done" : "";
+      const status = group.status !== "chasing" ? group.status : isActive ? sbsI18n("swade-better-subsystems.UI.Acting_423253ea2a")
+        : turn.status === "held" ? sbsI18n("swade-better-subsystems.UI.OnHold_57d04aa551") : turn.status === "done" ? sbsI18n("swade-better-subsystems.UI.Done_11a6767d56") : "";
       const editable = gm && turn.status === "ready" && !turn.started;
       const redraw = state.phase === "running" && card && ["ready", "active"].includes(turn.status) && this.#owns(group);
       const activate = gm && !state.pending && state.phase === "running" && ["ready", "held"].includes(turn.status);
@@ -171,10 +172,10 @@ export class ChaseBoard extends ApplicationV2 {
         <button type="button" class="sbs-turn-select" data-do="focus" data-id="${group.id}"${group.id === focusedId ? ' aria-current="true"' : ""}>
           ${avatar(group)}<span><strong>${esc(group.name)}</strong>${status ? `<small>${esc(status)}</small>` : ""}</span>
         </button>
-        ${activate ? button("activate", `Activate ${group.name}`, { symbol: "play", only: true, data: { id: group.id } }) : ""}
-        ${card ? `<button class="sbs-action-card" type="button" ${editable ? 'data-do="setCard"' : ""}
-          ${redraw ? 'data-redraw="true"' : ""} data-id="${group.id}" title="${card.label}${redraw ? " · Right-click to redraw" : ""}"
-          aria-label="${card.label}"><img class="sbs-card-art" src="${esc(art.get(turn.code))}" alt="" draggable="false"></button>` : '<span class="sbs-action-placeholder">—</span>'}
+        ${activate ? button("activate", sbsI18n("swade-better-subsystems.UI.Activate_799fb8035e", {p0: (group.name)}), { symbol: "play", only: true, data: { id: group.id } }) : ""}
+        ${card ? `<button class="sbs-action-card" type="button" ${editable ? sbsI18n("swade-better-subsystems.UI.datadosetCard_acc1685923") : ""}
+          ${redraw ? 'data-redraw="true"' : ""} data-id="${group.id}" title="${card.label}${redraw ? sbsI18n("swade-better-subsystems.UI.Rightclicktoredraw_b5a8724973") : ""}"
+          aria-label="${card.label}"><img class="sbs-card-art" src="${esc(art.get(turn.code))}" alt="" draggable="false"></button>` : `<span class="sbs-action-placeholder">—</span>`}
       </li>`;
     }).join("")}</ol>`;
   }
@@ -189,11 +190,11 @@ export class ChaseBoard extends ApplicationV2 {
       : pending?.type === "oppose" ? this.#owns(target) && target : null;
     const maneuver = pending?.type === "complication" ? "complication" : "defend";
     const canFinish = active && mine && !pending && state.phase === "running";
-    const title = pending?.type === "complication" ? "Complication" : pending?.type === "oppose" ? MOVES[pending.maneuver].title
-      : pending?.type === "bump" ? "Bump" : pending?.type === "move" ? "Choose Position" : pending?.type === "damage" ? "Ram Damage" : "Maneuvers";
+    const title = pending?.type === "complication" ? sbsI18n("swade-better-subsystems.UI.Complication_de3b942e7a") : pending?.type === "oppose" ? MOVES[pending.maneuver].title
+      : pending?.type === "bump" ? sbsI18n("swade-better-subsystems.UI.Bump_9db2cebca8") : pending?.type === "move" ? sbsI18n("swade-better-subsystems.UI.ChoosePosition_11ca087017") : pending?.type === "damage" ? sbsI18n("swade-better-subsystems.UI.RamDamage_fadbd1d785") : sbsI18n("swade-better-subsystems.UI.Maneuvers_3291bfc0e4");
     let detail = "";
     if (pending?.type === "complication") {
-      const consequence = { bump: "Bumped 1 card", bump2: "Bumped up to 2 cards", critical: "Maneuvering critical failure" }[pending.penalty];
+      const consequence = { bump: sbsI18n("swade-better-subsystems.UI.Bumped1card_0fe064060c"), bump2: sbsI18n("swade-better-subsystems.UI.Bumpedupto2cards_4a8f2bc72f"), critical: sbsI18n("swade-better-subsystems.UI.Maneuveringcriticalfailure_5f1eadedbd") }[pending.penalty];
       detail = `${group.name} · ${pending.suit} · ${signed(pending.mod)} to the roll · Failure: ${consequence}.`;
     } else if (pending?.type === "oppose") detail = `${group.name} rolled ${pending.total}. ${target.name} must meet or beat it.`;
     else if (pending?.type === "damage") detail = `${target.name} takes ${pending.attackDice}d6. ${group.name} takes ${pending.defendDice}d6.`;
@@ -201,72 +202,72 @@ export class ChaseBoard extends ApplicationV2 {
       detail = `${group.name} · up to ${pending.limit} card${pending.limit > 1 ? "s" : ""}${pending.backOnly ? " back" : ""}.`;
       if (pending.type === "bump") {
         const chooser = state.groups.find(entry => entry.id === pending.chooser);
-        detail += ` ${chooser?.name ?? "The GM"} chooses the destination.`;
+        detail += ` ${chooser?.name ?? sbsI18n("swade-better-subsystems.UI.TheGM_254157d05e")} chooses the destination.`;
       }
-    } else if (state.phase === "ended") detail = "The chase has ended.";
-    else if (!active) detail = state.round ? "Ready for the next round." : "Deal Action Cards to start the chase.";
+    } else if (state.phase === "ended") detail = sbsI18n("swade-better-subsystems.UI.Thechasehasended_b1dc4853f4");
+    else if (!active) detail = state.round ? sbsI18n("swade-better-subsystems.UI.Readyforthenextround_d42b6822e5") : sbsI18n("swade-better-subsystems.UI.DealActionCardstostartthe_fb238b7a5a");
     else if (active.lostTurn) detail = `${active.name} lost the rest of this turn.`;
     else if (!mine) detail = `Waiting for ${active.name}.`;
     const canMove = this.#canChoose(state) && ["bump", "move"].includes(pending?.type);
     const maneuvers = !pending && mine && active && !active.lostTurn ? Object.entries(MOVES).map(([id, move]) => `
       <button type="button" class="sbs-maneuver" data-do="${move.roll ? "roll" : "maneuver"}" data-id="${active.id}"
-        data-maneuver="${id}" aria-disabled="${!available(state, active, id)}" title="Right-click for the maneuver description">
-        <span>${esc(move.title)}</span><strong title="${move.action === "A" ? "Action" : "Free Action"}">${move.action}</strong>
+        data-maneuver="${id}" aria-disabled="${!available(state, active, id)}" title="${sbsI18nAttribute("swade-better-subsystems.UI.Rightclickforthemaneuverdescription_f28022601e")}">
+        <span>${esc(move.title)}</span><strong title="${move.action === "A" ? sbsI18n("swade-better-subsystems.UI.Action_64cff1319d") : sbsI18n("swade-better-subsystems.UI.FreeAction_b9a02d042e")}">${move.action}</strong>
       </button>`).join("") : "";
     return `<fieldset class="sbs-actions"><legend>${title}</legend>
-      ${active ? `<small>${esc(active.name)}’s turn</small>` : `<small>${phaseLabel[state.phase]}</small>`}
+      ${active ? `<small>${sbsI18n("swade-better-subsystems.UI.sturn_879bee943c", {p0: (esc(active.name))})}</small>` : `<small>${phaseLabel[state.phase]}</small>`}
       ${detail ? `<p>${esc(detail)}</p>` : ""}
       ${maneuvers ? `<div class="sbs-maneuver-grid">${maneuvers}</div>` : ""}
       <div class="sbs-buttons">
-        ${gm && (canFinish || canRoll) ? button("manual", this.#manual ? "Use Native Rolls" : "Enter Rolls Manually",
+        ${gm && (canFinish || canRoll) ? button("manual", this.#manual ? sbsI18n("swade-better-subsystems.UI.UseNativeRolls_6bcacddcad") : sbsI18n("swade-better-subsystems.UI.EnterRollsManually_4ce0e9b674"),
           { symbol: this.#manual ? "dice" : "pen-to-square", only: true }) : ""}
-        ${canRoll ? button("roll", this.#manual ? "Enter Roll · F" : `Roll ${skillFor(state, canRoll)} · F`,
+        ${canRoll ? button("roll", this.#manual ? sbsI18n("swade-better-subsystems.UI.EnterRollF_f6f75ae1fc") : `Roll ${skillFor(state, canRoll)} · F`,
           { symbol: "dice", data: { id: canRoll.id, maneuver } }) : ""}
-        ${canMove ? button("pass", "Pass", { symbol: "forward-step" }) : ""}
-        ${pending?.type === "damage" && gm ? button("damage", "Roll Damage", { symbol: "dice" }) : ""}
-        ${pending && gm ? button("clear", "Clear", { symbol: "xmark" }) : ""}
+        ${canMove ? button("pass", sbsI18n("swade-better-subsystems.UI.Pass_ebdf8cc00b"), { symbol: "forward-step" }) : ""}
+        ${pending?.type === "damage" && gm ? button("damage", sbsI18n("swade-better-subsystems.UI.RollDamage_ecc37350f4"), { symbol: "dice" }) : ""}
+        ${pending && gm ? button("clear", sbsI18n("swade-better-subsystems.UI.Clear_83b12c2216"), { symbol: "xmark" }) : ""}
         ${canFinish && !active.lostTurn && !state.order.find(turn => turn.id === active.id)?.heldOnce
-          ? button("hold", "Hold Turn", { symbol: "hand", data: { id: active.id } }) : ""}
-        ${canFinish ? button("next", "End Turn", { symbol: "arrow-right", data: { id: active.id } }) : ""}
+          ? button("hold", sbsI18n("swade-better-subsystems.UI.HoldTurn_1ca170c1ec"), { symbol: "hand", data: { id: active.id } }) : ""}
+        ${canFinish ? button("next", sbsI18n("swade-better-subsystems.UI.EndTurn_aeb087b59a"), { symbol: "arrow-right", data: { id: active.id } }) : ""}
       </div>
     </fieldset>`;
   }
 
   #inspector(state, group) {
     const gm = game.user.isGM;
-    if (!group) return '<fieldset><legend>Participant</legend><p class="hint">Select a participant to see distances.</p></fieldset>';
+    if (!group) return `<fieldset><legend>${sbsI18n("swade-better-subsystems.UI.Participant_554f423511")}</legend><p class="hint">${sbsI18n("swade-better-subsystems.UI.Selectaparticipanttoseedistances_01699075c9")}</p></fieldset>`;
     const distances = live(state).filter(entry => entry !== group)
       .map(entry => ({ entry, cards: distance(state, group.card, entry.card) })).sort((a, b) => a.cards - b.cards);
-    const badges = [group.evade && `Evading ${signed(group.evade)}`, group.steady && "Holding steady",
-      group.grappled && "Boarded", group.status !== "chasing" && group.status].filter(Boolean);
+    const badges = [group.evade && `Evading ${signed(group.evade)}`, group.steady && sbsI18n("swade-better-subsystems.UI.Holdingsteady_5f71deb50f"),
+      group.grappled && sbsI18n("swade-better-subsystems.UI.Boarded_e83d0f26e5"), group.status !== "chasing" && group.status].filter(Boolean);
     const data = { id: group.id };
     const actor = participantActor(group, this.scene);
     const vehicle = actor?.type === "vehicle";
     const operator = vehicle ? actorFor(group, this.scene) : null;
     return `<fieldset class="sbs-participant"><legend>${esc(group.name)}</legend>
       ${gm || actor?.isOwner || operator?.isOwner ? `<div class="sbs-participant-tools">
-        ${actor?.isOwner ? button("sheet", "Open Sheet", { symbol: "id-card", only: true, data }) : ""}
-        ${operator?.isOwner ? button("operator", "Operator Sheet", { symbol: "user", only: true, data }) : ""}
+        ${actor?.isOwner ? button("sheet", sbsI18n("swade-better-subsystems.UI.OpenSheet_e6d1e28807"), { symbol: "id-card", only: true, data }) : ""}
+        ${operator?.isOwner ? button("operator", sbsI18n("swade-better-subsystems.UI.OperatorSheet_c22a43bd01"), { symbol: "user", only: true, data }) : ""}
         ${gm ? `<div class="sbs-participant-edit">
-          ${button("editGroup", "Edit Participant", { symbol: "pen", only: true, data })}
-          ${button("removeGroup", "Remove Participant", { symbol: "trash", only: true, data })}
+          ${button("editGroup", sbsI18n("swade-better-subsystems.UI.EditParticipant_b6e3e6b21d"), { symbol: "pen", only: true, data })}
+          ${button("removeGroup", sbsI18n("swade-better-subsystems.UI.RemoveParticipant_3ad9d931c4"), { symbol: "trash", only: true, data })}
         </div>` : ""}
       </div>` : ""}
       ${badges.length ? `<p>${esc(badges.join(" · "))}</p>` : ""}
       ${vehicle ? this.#vehicleStats(group, actor) : ""}
-      ${distances.length ? `<ul class="sbs-distances plain" aria-label="Distances from ${esc(group.name)}">${distances.map(({ entry, cards }) => {
+      ${distances.length ? `<ul class="sbs-distances plain" aria-label="${sbsI18nAttribute("swade-better-subsystems.UI.Distancesfrom_869f706efb", {p0: (esc(group.name))})}">${distances.map(({ entry, cards }) => {
         const other = participantActor(entry, this.scene);
         const person = `${avatar(entry, other?.img || entry.img)}<span>${esc(entry.name)}</span>`;
         return `<li>${other?.isOwner
           ? `<button type="button" class="sbs-distance-person" data-do="sheet" data-id="${entry.id}" title="${esc(`Open ${entry.name}’s sheet`)}">${person}</button>`
-          : `<span class="sbs-distance-person">${person}</span>`}<strong>${cards ? `${cards * state.range}″` : "Same card"}</strong></li>`;
+          : `<span class="sbs-distance-person">${person}</span>`}<strong>${cards ? `${cards * state.range}″` : sbsI18n("swade-better-subsystems.UI.Samecard_a92d4afba0")}</strong></li>`;
       }).join("")}</ul>`
-        : '<p class="hint">No other participants on the track.</p>'}
+        : `<p class="hint">${sbsI18n("swade-better-subsystems.UI.Nootherparticipantsonthetrack_8379ce2a20")}</p>`}
       <div class="sbs-buttons">
-        ${gm && group.status === "chasing" && state.phase === "running" && !state.pending ? button("bump", "Bump", { symbol: "arrow-right", data }) : ""}
+        ${gm && group.status === "chasing" && state.phase === "running" && !state.pending ? button("bump", sbsI18n("swade-better-subsystems.UI.Bump_9db2cebca8"), { symbol: "arrow-right", data }) : ""}
         ${group.status === "chasing" && state.phase === "running" && (gm || state.active === group.id && this.#owns(group) && !state.pending)
-          ? button("stop", "Drop Out", { symbol: "door-open", data }) : ""}
-        ${gm && group.status !== "chasing" && state.phase !== "ended" ? button("restore", "Rejoin", { data }) : ""}
+          ? button("stop", sbsI18n("swade-better-subsystems.UI.DropOut_859511357b"), { symbol: "door-open", data }) : ""}
+        ${gm && group.status !== "chasing" && state.phase !== "ended" ? button("restore", sbsI18n("swade-better-subsystems.UI.Rejoin_fb5cdea2e1"), { data }) : ""}
       </div>
     </fieldset>`;
   }
@@ -274,19 +275,19 @@ export class ChaseBoard extends ApplicationV2 {
   #vehicleStats(group, actor) {
     const { topspeed, toughness, wounds, scale } = actor.system;
     const values = [
-      ["steering-wheel", "Handling", signed(group.handling)],
-      ["gauge-high", "Top Speed", `${topspeed.value ?? 0} ${topspeed.unit || "mph"}`],
-      ["heart-pulse", "Toughness", toughness.total],
-      ["shield", "Armor", toughness.armor],
-      ["ruler-combined", "Scale", game.i18n.localize(game.swade.util.getScaleName(scale))],
-      ["bandage", "Wounds", `${wounds.value} / ${wounds.max}`]
+      ["steering-wheel", sbsI18n("swade-better-subsystems.UI.Handling_90e9482cff"), signed(group.handling)],
+      ["gauge-high", sbsI18n("swade-better-subsystems.UI.TopSpeed_9d04f346ba"), `${topspeed.value ?? 0} ${topspeed.unit || "mph"}`],
+      ["heart-pulse", sbsI18n("swade-better-subsystems.UI.Toughness_19cd2c1eec"), toughness.total],
+      ["shield", sbsI18n("swade-better-subsystems.UI.Armor_a592855d05"), toughness.armor],
+      ["ruler-combined", sbsI18n("swade-better-subsystems.UI.Scale_f102986b39"), game.i18n.localize(game.swade.util.getScaleName(scale))],
+      ["bandage", sbsI18n("swade-better-subsystems.UI.Wounds_16a5581737"), `${wounds.value} / ${wounds.max}`]
     ];
-    return `<fieldset class="sbs-vehicle-stats"><legend>Vehicle Stats</legend><dl>${values.map(([symbol, name, value]) =>
+    return `<fieldset class="sbs-vehicle-stats"><legend>${sbsI18n("swade-better-subsystems.UI.VehicleStats_7f54812f95")}</legend><dl>${values.map(([symbol, name, value]) =>
       `<div><dt>${icon(symbol)}${name}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl></fieldset>`;
   }
 
   #activity(state) {
-    if (!state.log.length) return '<p class="hint">Rolls and moves will appear here.</p>';
+    if (!state.log.length) return "";
     const latest = new Map();
     for (const entry of state.log) if (entry.move && !entry.undone && !latest.has(entry.move.group)) latest.set(entry.move.group, entry.id);
     return `<ol class="plain sbs-log">${state.log.map(item => {
@@ -294,8 +295,8 @@ export class ChaseBoard extends ApplicationV2 {
       const undo = group?.status === "chasing" && latest.get(group.id) === item.id && group.card === item.move.to &&
         state.cards.some(card => card.id === item.move.from) && (game.user.isGM || item.move.choice &&
           state.active === group.id && state.round === item.move.round && group.turns === item.move.turn && this.#owns(group));
-      return `<li class="${item.undone ? "undone" : ""}"><p>${item.round ? `<small>R${item.round}</small> ` : ""}${esc(item.text)}</p>
-        ${undo ? button("undo", "Undo Move", { symbol: "rotate-left", only: true, data: { entry: item.id } }) : ""}</li>`;
+      return `<li class="${item.undone ? "undone" : ""}"><p>${item.round ? `<small>${sbsI18n("swade-better-subsystems.UI.R_6d135cc505", {p0: (item.round)})}</small> ` : ""}${esc(item.text)}</p>
+        ${undo ? button("undo", sbsI18n("swade-better-subsystems.UI.UndoMove_bfefe54334"), { symbol: "rotate-left", only: true, data: { entry: item.id } }) : ""}</li>`;
     }).join("")}</ol>`;
   }
 
@@ -511,12 +512,12 @@ export class ChaseBoard extends ApplicationV2 {
           const actor = action === "operator" ? actorFor(group, this.scene) : participantActor(group, this.scene);
           if (actor?.isOwner) await actor.sheet.render({ force: true });
           else if (actorFor(group, this.scene)?.isOwner) await actorFor(group, this.scene).sheet.render({ force: true });
-          else ui.notifications.info("You do not own this participant’s sheet.");
+          else ui.notifications.info(sbsI18n("swade-better-subsystems.UI.Youdonotownthisparticipant_9eed98543a"));
           break;
         }
         case "target": {
           const token = sceneToken(this.scene, group)?.object;
-          if (!token) ui.notifications.info("This participant needs a canvas token to be targeted.");
+          if (!token) ui.notifications.info(sbsI18n("swade-better-subsystems.UI.Thisparticipantneedsacanvastoken_bc8a76f7db"));
           else token.setTarget(!token.isTargeted, { releaseOthers: !data.additive });
           break;
         }
@@ -540,17 +541,17 @@ export class ChaseBoard extends ApplicationV2 {
           await redrawActionCard(this.scene, state, group);
           break;
         case "removeGroup":
-          if (await confirmAction("Remove Participant", `Remove ${group.name} from the chase board?`, "Remove")) {
+          if (await confirmAction(sbsI18n("swade-better-subsystems.UI.RemoveParticipant_3ad9d931c4"), `Remove ${group.name} from the chase board?`, "Remove")) {
             await dispatch(this.scene, state, action, { id });
           }
           break;
         case "end":
-          if (await confirmAction("End Chase", "Finish this Chase and keep its scene for review?", "End Chase")) {
+          if (await confirmAction(sbsI18n("swade-better-subsystems.UI.EndChase_8c1732e5bf"), sbsI18n("swade-better-subsystems.UI.FinishthisChaseandkeepits_b7fb558fa1"), sbsI18n("swade-better-subsystems.UI.EndChase_8c1732e5bf"))) {
             await dispatch(this.scene, state, action);
           }
           break;
         case "restart":
-          if (await confirmAction("Restart Chase", "Clear the current run and return the participants to setup?", "Restart")) {
+          if (await confirmAction(sbsI18n("swade-better-subsystems.UI.RestartChase_1d622083d8"), sbsI18n("swade-better-subsystems.UI.Clearthecurrentrunandreturn_8fbd8c8ef2"), "Restart")) {
             await dispatch(this.scene, state, action);
           }
           break;

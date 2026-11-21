@@ -4,6 +4,11 @@
 }
 :is(.sbs-app, .sbs-dialog) button { animation: none !important; transition: none !important; }
 .sbs-app .window-content { container-type: inline-size; overflow: auto; }
+.sbs-dialog { max-height: calc(100dvh - 2rem); }
+.sbs-dialog .window-content { min-height: 0; overflow: hidden; }
+.sbs-dialog .dialog-form { min-height: 0; overflow: hidden; }
+.sbs-dialog .dialog-content { min-height: 0; overflow-y: auto; }
+.sbs-dialog .form-footer { flex-shrink: 0; }
 .sbs-board { display: grid; gap: .65rem; }
 .sbs-board :is(h1, p) { margin-block: .15rem; }
 .sbs-board fieldset { min-width: 0; margin: 0; }
@@ -76,7 +81,7 @@
 .sbs-order-entry { display: flex; align-items: center; gap: .25rem; padding: .15rem 0; }
 .sbs-order-entry.active { box-shadow: inset 2px 0 var(--color-shadow-primary, #e69e42); }
 .sbs-board .sbs-turn-select {
-  justify-content: flex-start; display: flex; gap: .3rem; align-items: center; min-width: 0;
+  justify-content: flex-start; display: flex; gap: .3rem; align-items: center; min-width: 0; height: auto;
   padding: 2px 3px; flex: 1; text-align: left; background: transparent; border-color: transparent;
 }
 .sbs-turn-select > span { min-width: 0; display: grid; }
