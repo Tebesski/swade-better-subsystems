@@ -4,8 +4,9 @@ import { getChase, esc, owns, actorFor, canChoose, skillFor, dispatch, notifyErr
 import { participantActor, sceneToken, sourceDocument, tokenInfo } from "./actors.mjs";
 import {
   editSettings, editParticipant, changeActionCard, redrawActionCard, rollManeuver,
-  confirmAction, showManeuver, manageCards
+  confirmAction, showManeuver, manageCards, headerAnchor, bindHeaderAnchors
 } from "./dialogs.mjs";
+import { rulesAnchor, mountRulesOverlay } from "./rules-overlay.mjs";
 
 const ApplicationV2 = foundry.applications.api.ApplicationV2;
 const icon = name => `<i class="fa-solid fa-${name}" aria-hidden="true"></i>`;
@@ -47,6 +48,7 @@ export class ChaseBoard extends ApplicationV2 {
   #manual = false;
   #busy = false;
   #markerClick;
+  #activeId;
 
   constructor(scene, onManager) {
     const height = getChase(scene)?.layout === "grid" ? 820 : 740;
@@ -66,18 +68,24 @@ export class ChaseBoard extends ApplicationV2 {
     const art = await getSwadeDeckArt();
     const gm = game.user.isGM;
     const active = current(state);
+    if (state.active !== this.#activeId) {
+      this.#focused = state.active;
+      this.#activeId = state.active;
+    }
     const focused = state.groups.find(group => group.id === this.#focused) ?? active ?? state.groups[0];
     const preset = PRESETS[state.preset];
     const deal = gm && state.phase !== "ended" && !active && live(state).length;
     app.innerHTML = `
       <header class="sbs-header">
-        <div><h1>${esc(state.name)}</h1><small>${sbsI18n("swade-better-subsystems.UI.percard_7dbed9f74e", {p0: (preset.label), p1: (state.range)})}</small></div>
+        <div class="sbs-heading"><div class="sbs-heading-title">
+          ${gm ? headerAnchor("settings", sbsI18n("swade-better-subsystems.UI.ChaseSettings_aa870a036b"), "gear") : ""}
+          <h1>${esc(state.name)}</h1></div><small>${sbsI18n("swade-better-subsystems.UI.percard_7dbed9f74e", {p0: (preset.label), p1: (state.range)})}</small></div>
         <div class="sbs-buttons">
           ${gm && state.phase !== "ended" ? button("present", this.scene.active ? sbsI18n("swade-better-subsystems.UI.BringPlayers_2ade721bba") : sbsI18n("swade-better-subsystems.UI.PresenttoPlayers_a1a5c3a7bd"), { symbol: "users" }) : ""}
-          ${gm ? button("settings", sbsI18n("swade-better-subsystems.UI.ChaseSettings_aa870a036b"), { symbol: "gear", only: true }) : ""}
           ${gm ? button("restart", sbsI18n("swade-better-subsystems.UI.Restart_6b983a81e5"), { symbol: "rotate-left" }) : ""}
           ${gm && state.phase !== "ended" ? button("end", sbsI18n("swade-better-subsystems.UI.EndChase_8c1732e5bf"), { symbol: "flag-checkered" }) : ""}
           ${state.phase === "ended" ? button("manager", sbsI18n("swade-better-subsystems.UI.ReturntoChaseManager_926fe088fd"), { symbol: "arrow-left" }) : ""}
+          ${rulesAnchor("Chase")}
         </div>
       </header>
       <div class="sbs-main">
@@ -131,12 +139,10 @@ export class ChaseBoard extends ApplicationV2 {
         const target = destinationsForUser.some(choice => choice.id === card.id);
         const label = sbsI18n("swade-better-subsystems.UI.Card_c9caedb679", {p0: (index + 1), p1: (info?.label ?? sbsI18n("swade-better-subsystems.UI.Facedown_1702acf239"))});
         const image = `<img class="sbs-card-art" src="${esc(faceUp ? art.get(card.code) : back)}" alt="${esc(label)}" draggable="false">`;
-        const action = gm ? sbsI18n("swade-better-subsystems.UI.flipCard_64de4ced7e") : target ? "move" : null;
-        const title = gm ? `${faceUp ? sbsI18n("swade-better-subsystems.UI.Hide_ac20a57bfd") : sbsI18n("swade-better-subsystems.UI.Reveal_36b830bdb4")} Card ${index + 1}` : target ? sbsI18n("swade-better-subsystems.UI.Movehere_56f1247777") : label;
+        const action = target ? "move" : gm ? "flipCard" : null;
+        const title = target ? sbsI18n("swade-better-subsystems.UI.Movehere_56f1247777") : gm ? `${faceUp ? sbsI18n("swade-better-subsystems.UI.Hide_ac20a57bfd") : sbsI18n("swade-better-subsystems.UI.Reveal_36b830bdb4")} Card ${index + 1}` : label;
         return `<article class="sbs-slot ${target ? "destination" : ""}" data-drop="${card.id}">
-          ${gm && target ? `<button type="button" class="sbs-slot-number sbs-destination-control" data-do="move" data-card="${card.id}"
-            title="${sbsI18nAttribute("swade-better-subsystems.UI.MovetoCard_565dd8aaf5", {p0: (index + 1)})}" aria-label="${sbsI18nAttribute("swade-better-subsystems.UI.MovetoCard_565dd8aaf5", {p0: (index + 1)})}">${sbsI18n("swade-better-subsystems.UI.Card_5f4fddc00c", {p0: (index + 1), p1: (icon("arrow-right"))})}</button>`
-            : `<small class="sbs-slot-number">${sbsI18n("swade-better-subsystems.UI.Card_5790188811", {p0: (index + 1)})}</small>`}
+          <small class="sbs-slot-number">${sbsI18n("swade-better-subsystems.UI.Card_5790188811", {p0: (index + 1)})}</small>
           ${action ? `<button type="button" class="sbs-card" data-do="${action}" data-card="${card.id}" data-face="${faceUp}"
             title="${esc(title)}" aria-label="${esc(`${title} · ${label}`)}">${image}</button>`
             : `<div class="sbs-card" data-card="${card.id}" data-face="${faceUp}" title="${esc(label)}">${image}</div>`}
@@ -244,7 +250,7 @@ export class ChaseBoard extends ApplicationV2 {
     const actor = participantActor(group, this.scene);
     const vehicle = actor?.type === "vehicle";
     const operator = vehicle ? actorFor(group, this.scene) : null;
-    return `<fieldset class="sbs-participant"><legend>${esc(group.name)}</legend>
+    return `<fieldset class="sbs-participant"><legend>${avatar(group, actor?.img || group.img)}${esc(group.name)}</legend>
       ${gm || actor?.isOwner || operator?.isOwner ? `<div class="sbs-participant-tools">
         ${actor?.isOwner ? button("sheet", sbsI18n("swade-better-subsystems.UI.OpenSheet_e6d1e28807"), { symbol: "id-card", only: true, data }) : ""}
         ${operator?.isOwner ? button("operator", sbsI18n("swade-better-subsystems.UI.OperatorSheet_c22a43bd01"), { symbol: "user", only: true, data }) : ""}
@@ -329,6 +335,10 @@ export class ChaseBoard extends ApplicationV2 {
     if (focus?.do) [...target.querySelectorAll("[data-do]")].find(node =>
       Object.entries(focus).every(([key, value]) => node.dataset[key] === value))?.focus({ preventScroll: true });
     this.#bind(content);
+    const rule = key => sbsI18n(`swade-better-subsystems.Rules.Chase${key}`);
+    const sections = ["Setup", "Turns", "Complications", "Movement", "Attacks", "Escape"].map(section =>
+      [rule(`${section}Heading`), rule(section)]);
+    mountRulesOverlay(this.element, content, "Chase", sections, rule("Source"));
   }
 
   #markerPositions(track) {
@@ -406,9 +416,15 @@ export class ChaseBoard extends ApplicationV2 {
   }
 
   #bind(content) {
+    bindHeaderAnchors(content);
     content.addEventListener("click", event => {
-      const control = event.target.closest("button[data-do]");
+      const control = event.target.closest("[data-do]:is(button, .sbs-header-anchor)");
+      if (control?.matches("a")) event.preventDefault();
       if (!control || this.#busy || control.getAttribute("aria-disabled") === "true") return;
+      if (event.shiftKey && game.user.isGM && control.matches('.sbs-card[data-do="move"]')) {
+        void this.#handle({ do: "flipCard", card: control.dataset.card });
+        return;
+      }
       if (event.detail && control.matches(".sbs-marker")) {
         clearTimeout(this.#markerClick);
         this.#markerClick = setTimeout(() => { if (!this.#busy) void this.#handle(control.dataset); }, 225);

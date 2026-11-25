@@ -6,6 +6,7 @@ import {
 import { esc, getChase, actorFor, actorDefaults, createScene, dispatch, filePath, playSound, rollTrait,
   skillFor, traitsFor, notifyError, globalSounds, clearChaseConditions, canSpendBenny } from "./foundry.mjs";
 import { participantActor } from "./actors.mjs";
+import { taskText } from "./dramatic.mjs";
 
 const Dialog = foundry.applications.api.DialogV2;
 const baseStyle = ["swade", "swade-application", "sbs-dialog"];
@@ -14,11 +15,23 @@ const icon = name => `<i class="fa-solid fa-${name}" aria-hidden="true"></i>`;
 const options = (items, selected) => items.map(([id, label]) =>
   `<option value="${esc(id)}" ${id === selected ? "selected" : ""}>${esc(label)}</option>`).join("");
 const markup = (label, field) => `<label class="form-group"><span>${esc(label)}</span><span class="form-fields">${field}</span></label>`;
-const input = (label, name, value, attrs = "", type = sbsI18n("swade-better-subsystems.UI.text_982d9e3eb9")) =>
+const input = (label, name, value, attrs = "", type = "text") =>
   markup(label, `<input type="${type}" name="${name}" value="${esc(value)}" ${attrs}>`);
 const select = (label, name, items, value) => markup(label, `<select name="${name}">${options(items, value)}</select>`);
 const checkbox = (label, name, value) => markup(label, `<input type="checkbox" name="${name}" ${value ? "checked" : ""}>`);
 const formValues = (_event, button) => Object.fromEntries(new FormData(button.form));
+
+export function headerAnchor(action, label, symbol, attribute = "data-do") {
+  return `<a class="sbs-header-anchor" tabindex="0" role="button" ${attribute}="${action}" title="${esc(label)}" aria-label="${esc(label)}">${icon(symbol)}</a>`;
+}
+
+export function bindHeaderAnchors(content) {
+  content.addEventListener("keydown", event => {
+    if (![" ", "Enter"].includes(event.key) || !event.target.matches("a.sbs-header-anchor")) return;
+    event.preventDefault();
+    event.target.click();
+  });
+}
 
 function fileField(label, name, path, type, placeholder = "") {
   return markup(label, `<input name="${name}" type="text" value="${esc(path)}" placeholder="${esc(placeholder)}">
@@ -57,8 +70,11 @@ async function ask(title, content, { label = sbsI18n("swade-better-subsystems.UI
 
 export async function subsystemManager() {
   return Dialog.wait({
-    classes: [...baseStyle, "sbs-subsystem-manager"], window: { title: sbsI18n("swade-better-subsystems.UI.SubsystemManager_5528f7b69a") }, position: { width: 415 },
-    buttons: [{ action: "chase", label: sbsI18n("swade-better-subsystems.UI.Chase_1ae6e6416a"), class: "sbs-subsystem-choice", default: true }]
+    classes: [...style, "sbs-subsystem-manager"], window: { title: sbsI18n("swade-better-subsystems.UI.SubsystemManager_5528f7b69a") }, position: { width: 415 },
+    buttons: [
+      { action: "chase", label: sbsI18n("swade-better-subsystems.UI.Chase_1ae6e6416a"), class: "sbs-subsystem-choice", default: true },
+      { action: "dramatic", label: taskText("Title"), class: "sbs-subsystem-choice" }
+    ]
   });
 }
 

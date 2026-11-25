@@ -77,7 +77,7 @@ export function cardInfo(code) {
   };
 }
 
-function shuffle(cards) {
+export function shuffle(cards) {
   const result = [...cards];
   for (let i = result.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -225,7 +225,7 @@ export function addGroup(state, group) {
   });
 }
 
-function deal(state, traits) {
+export function dealActionCard(state, traits) {
   const drawn = new Set();
   const draw = () => {
     if (!state.actionDeck.length) {
@@ -262,7 +262,7 @@ export function dealRound(state, initiative = {}) {
     const onHold = held.has(group.id);
     state.order.push({
       id: group.id, status: onHold ? "held" : "ready",
-      code: onHold ? null : deal(state, initiative[group.id] ?? {})
+      code: onHold ? null : dealActionCard(state, initiative[group.id] ?? {})
     });
   }
   sortOrder(state);
@@ -314,7 +314,7 @@ export function redraw(state, group) {
     throw new Error(sbsI18n("swade-better-subsystems.UI.ThisActionCardcannotberedrawn_9b68d6ad1f"));
   }
   if (state.pending?.type === "complication" && state.pending.id === group.id) state.pending = null;
-  turn.code = deal(state, {});
+  turn.code = dealActionCard(state, {});
   sortOrder(state);
   record(state, `${group.name} drew ${cardInfo(turn.code).label}.`);
   effect(state, "deal");

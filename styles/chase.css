@@ -1,3 +1,5 @@
+@import url("./dramatic.css");
+
 /* Windows, controls, fieldsets, and text inherit the active Foundry theme. */
 .sbs-app .window-header .header-control.fa-solid, .sbs-dialog .window-header .header-control.fa-solid {
   font: var(--fa-font-solid);
@@ -7,13 +9,49 @@
 .sbs-dialog { max-height: calc(100dvh - 2rem); }
 .sbs-dialog .window-content { min-height: 0; overflow: hidden; }
 .sbs-dialog .dialog-form { min-height: 0; overflow: hidden; }
-.sbs-dialog .dialog-content { min-height: 0; overflow-y: auto; }
+.sbs-dialog .dialog-content { min-height: 0; overflow-y: auto; padding: .3rem; }
 .sbs-dialog .form-footer { flex-shrink: 0; }
+.sbs-dialog .form-group { min-width: 0; }
+.sbs-dialog .form-fields { display: flex; flex-flow: row nowrap; align-items: center; gap: .4rem; min-width: 0; }
+.sbs-dialog .form-fields > :is(input:not([type="checkbox"]):not([type="radio"]), select) { flex: 1 1 0; min-width: 0; width: 100%; }
+.sbs-dialog .form-fields > button { flex: 0 0 auto; }
+/* Keep focus rings within scrolling forms and lists, including Porcelain. */
+:is(.sbs-dialog, .sbs-app) :is(input, select, textarea):is(:focus, :focus-visible) { outline-offset: -2px !important; }
 .sbs-board { display: grid; gap: .65rem; }
 .sbs-board :is(h1, p) { margin-block: .15rem; }
 .sbs-board fieldset { min-width: 0; margin: 0; }
 .sbs-header, .sbs-track-controls { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
-.sbs-buttons { display: flex; gap: .3rem; flex-wrap: wrap; }
+.sbs-buttons { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; }
+.sbs-heading { min-width: 0; }
+.sbs-heading-title { display: flex; align-items: center; gap: .5rem; }
+.sbs-heading-title h1 { overflow-wrap: anywhere; }
+.sbs-header-anchor {
+  display: inline-grid; place-items: center; flex: none; inline-size: 1.35em; block-size: 1.35em;
+  color: inherit; font-size: var(--font-h1-size, 2rem); text-decoration: none; border-radius: 4px; cursor: pointer;
+}
+.sbs-header-anchor:is(:hover, :focus-visible) { color: var(--color-text-accent); }
+.sbs-app > .sbs-rules-overlay {
+  position: absolute; inset: 0; z-index: 10; display: grid; grid-template-rows: auto auto auto;
+  align-content: start; gap: .65rem; padding: clamp(.85rem, 4%, 1.65rem); overflow: auto;
+  container-type: inline-size;
+  background: #100e15e8; color: #fff8ed; backdrop-filter: blur(7px); user-select: text;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity 180ms ease, visibility 0s linear 180ms;
+}
+.sbs-app > .sbs-rules-overlay.visible { opacity: 1; visibility: visible; transition-delay: 0s; }
+.sbs-app > .sbs-rules-overlay.pinned { pointer-events: auto; }
+.sbs-rules-header { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.sbs-rules-overlay:not(.pinned) .sbs-rules-header button { visibility: hidden; }
+.sbs-rules-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .7rem 1rem; }
+.sbs-rules-sections > section { min-width: 0; }
+@container (min-width: 760px) {
+  .sbs-rules-sections { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.sbs-rules-sections > section { padding: .6rem; border-radius: .5rem; background: #0006; }
+.sbs-rules-overlay :is(h2, h3, p, small) { color: inherit; text-shadow: none; margin: 0; }
+.sbs-rules-overlay h3 { font-size: 1.05rem; margin-bottom: .25rem; }
+.sbs-app > .sbs-rules-overlay p { font-size: var(--font-size-14, 14px); line-height: 1.35; }
+@media (prefers-reduced-motion: reduce) { .sbs-app > .sbs-rules-overlay { transition: none; } }
 .sbs-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(13rem, 25%); gap: .6rem; }
 .sbs-field-column, .sbs-side { display: grid; align-content: start; min-width: 0; gap: .6rem; }
 .sbs-console { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: .6rem; }
@@ -38,7 +76,6 @@
 .sbs-grid .sbs-markers { align-self: end; z-index: 1; margin-bottom: -3px; pointer-events: none; }
 .sbs-grid .sbs-markers button { pointer-events: auto; }
 .sbs-slot-number { color: white; background: #181718e8; padding: 1px 5px; border-radius: 2px; text-align: center; }
-.sbs-board .sbs-destination-control { min-height: 0; height: auto; font-size: .75rem; line-height: 1.1; gap: 2px; }
 .sbs-board .sbs-card {
   display: block; padding: 0; min-height: 0; width: var(--sbs-card-width); height: calc(var(--sbs-card-width) * 1.5);
   aspect-ratio: 2 / 3; border: 0; background: transparent; border-radius: 4px; position: relative; perspective: 260px;
@@ -62,6 +99,7 @@
 .sbs-marker.targeted { outline: 2px dashed var(--color-border-highlight, #ff6400); outline-offset: 2px; }
 .sbs-board .sbs-marker[draggable] { cursor: var(--cursor-grab, grab); }
 .sbs-participant legend { max-inline-size: 100%; overflow-wrap: anywhere; }
+.sbs-participant > legend .sbs-avatar { vertical-align: middle; margin-inline-end: .35rem; }
 .sbs-participant-tools, .sbs-participant-edit { display: flex; gap: .2rem; }
 .sbs-participant-tools { align-items: center; flex-wrap: wrap; margin-block-end: .4rem; }
 .sbs-participant-edit { margin-inline-start: auto; }
@@ -88,6 +126,11 @@
 .sbs-board .sbs-turn-select[aria-current="true"] {
   background: color-mix(in srgb, var(--color-text-accent, #e69e42) 18%, transparent);
   border-color: var(--color-text-accent, #e69e42);
+}
+.sbs-board .sbs-order-entry.active .sbs-turn-select {
+  border-color: var(--color-text-accent, #e69e42);
+  background: color-mix(in srgb, var(--color-text-accent, #e69e42) 28%, transparent);
+  box-shadow: inset 0 0 7px color-mix(in srgb, var(--color-text-accent, #e69e42) 35%, transparent), 0 0 5px var(--color-shadow-primary, #e69e42);
 }
 .sbs-turn-select > span strong { overflow: hidden; text-overflow: ellipsis; }
 .sbs-board .sbs-action-card {
@@ -123,11 +166,23 @@
 .sbs-preset > img { width: 100%; height: 74px; object-fit: cover; border-radius: 3px; }
 .sbs-preset:has(input:checked) img { outline: 2px solid var(--color-shadow-primary, #e69e42); }
 .sbs-preset small { display: block; }
-.sbs-subsystem-manager .sbs-subsystem-choice {
+.sbs-subsystem-manager .form-footer { display: grid; grid-template-columns: minmax(0, 1fr); }
+.sbs-subsystem-manager .form-footer .sbs-subsystem-choice {
   min-height: 145px; font-size: 1.65rem; font-weight: bold; color: white;
-  background-image: linear-gradient(#0005, #0009), url("../assets/foot.webp");
+  text-shadow: 0 1px 4px #000;
+  position: relative; isolation: isolate; overflow: hidden;
+}
+.sbs-subsystem-choice::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(#0005, #0009), var(--sbs-subsystem-art);
   background-size: cover; background-position: center;
 }
+.sbs-subsystem-choice:is(:hover, :focus-visible)::before { filter: brightness(1.22); }
+@media (prefers-reduced-motion: no-preference) {
+  .sbs-subsystem-choice::before { transition: filter 180ms ease-out; }
+}
+.sbs-subsystem-choice[data-action="chase"] { --sbs-subsystem-art: url("../assets/foot.webp"); }
+.sbs-subsystem-choice[data-action="dramatic"] { --sbs-subsystem-art: url("../assets/dramatic.webp"); }
 
 @container (max-width: 720px) {
   .sbs-main { grid-template-columns: minmax(0, 1fr); }

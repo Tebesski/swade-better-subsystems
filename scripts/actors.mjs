@@ -66,24 +66,13 @@ export function belongsTo(group, actor, scene) {
     .some(candidate => candidate?.uuid === actor.uuid || (candidate?.id === actor.id && !candidate.isToken && !actor.isToken));
 }
 
-function tokenPosition(scene, state, group, seat, dimensions) {
-  const index = indexOf(state, group.card);
-  const x = state.layout === "grid" ? (index % 4 + 0.5) / 4 : (index + 0.5) / state.cards.length;
-  const y = state.layout === "grid" ? (Math.floor(index / 4) + 0.5) / 4 : 0.53;
-  const size = scene.grid.size;
-  const stack = live(state).filter(entry => entry.card === group.card).indexOf(group);
-  return {
-    x: Math.round(x * scene.width - dimensions.width * size / 2 + seat * 18),
-    y: Math.round(y * scene.height - dimensions.height * size / 2 + stack * 25 + seat * 25)
-  };
-}
-
 export async function syncChaseTokens(scene, state) {
   const level = scene.initialLevel.id;
   const existing = [...scene.tokens].filter(token => tokenInfo(token));
   const stale = new Set(existing.map(token => token.id));
   const changes = [];
   const creates = [];
+  const entries = [];
   for (const group of live(state)) {
     const source = sourceDocument(group.actor);
     const actor = asActor(source);
@@ -99,26 +88,53 @@ export async function syncChaseTokens(scene, state) {
       const old = seat === 0 ? primary : sceneToken(scene, group, role);
       const copied = role === "primary" && source.documentName === "Token" && !source.actorLink;
       const template = old ?? (copied ? source : await member.getTokenDocument());
-      const point = tokenPosition(scene, state, group, seat, template);
       const name = seat ? member.name : group.name;
-      if (old) {
-        stale.delete(old.id);
-        const needsLevel = !scene.levels.has(old.level);
-        if (needsLevel || old.x !== point.x || old.y !== point.y || old.name !== name) {
-          changes.push({ _id: old.id, ...point, name, ...(needsLevel ? { level } : {}) });
-        }
-      } else {
-        const data = template.toObject();
-        delete data._id;
-        if (!copied) delete data.delta;
-        creates.push({
-          ...data, ...point, name, actorId: copied ? source.actorId : member.id,
-          actorLink: !copied, hidden: false, sight: { ...data.sight, enabled: false },
-          disposition: CONST.TOKEN_DISPOSITIONS.NEUTRAL,
-          level,
-          flags: { ...data.flags, [ID]: { ...data.flags?.[ID], [TOKEN_FLAG]: { group: group.id, role, source: group.actor } } }
-        });
+      entries.push({ group, role, member, old, copied, template, name, source });
+    }
+  }
+  const size = scene.grid.size;
+  const columnWidth = Math.max(1, ...entries.map(entry => Math.ceil(entry.template.width)));
+  const rows = new Map();
+  for (const entry of entries) {
+    entry.row = rows.get(entry.group.card) ?? 0;
+    rows.set(entry.group.card, entry.row + Math.ceil(entry.template.height));
+  }
+  const blockHeight = Math.max(1, ...rows.values()) + 1;
+  const columns = state.layout === "grid" ? 4 : state.cards.length;
+  const rowBlocks = state.layout === "grid" ? 4 : 1;
+  const gridless = scene.grid.type === CONST.GRID_TYPES.GRIDLESS;
+  const sceneChanges = {};
+  if (gridless) sceneChanges["grid.type"] = CONST.GRID_TYPES.SQUARE;
+  const width = (columns * columnWidth + 2) * size;
+  const height = (rowBlocks * blockHeight + 2) * size;
+  if (scene.width < width) sceneChanges.width = width;
+  if (scene.height < height) sceneChanges.height = height;
+  if (Object.keys(sceneChanges).length) await scene.update(sceneChanges);
+  for (const { group, role, member, old, copied, template, name, source, row } of entries) {
+    const index = indexOf(state, group.card);
+    const column = state.layout === "grid" ? index % 4 : index;
+    const block = state.layout === "grid" ? Math.floor(index / 4) : 0;
+    const point = { x: (1 + column * columnWidth) * size, y: (1 + block * blockHeight + row) * size };
+    const placement = `${group.card}:${index}:${columnWidth}:${block}:${blockHeight}:${row}`;
+    if (old) {
+      stale.delete(old.id);
+      const needsLevel = !scene.levels.has(old.level);
+      const reposition = gridless || tokenInfo(old)?.placement !== placement;
+      if (reposition || needsLevel || old.name !== name) {
+        changes.push({ _id: old.id, ...(reposition ? point : {}), name, ...(needsLevel ? { level } : {}),
+          [`flags.${ID}.${TOKEN_FLAG}.placement`]: placement });
       }
+    } else {
+      const data = template.toObject();
+      delete data._id;
+      if (!copied) delete data.delta;
+      creates.push({
+        ...data, ...point, name, actorId: copied ? source.actorId : member.id,
+        actorLink: !copied, hidden: false, sight: { ...data.sight, enabled: false },
+        disposition: CONST.TOKEN_DISPOSITIONS.NEUTRAL,
+        level,
+        flags: { ...data.flags, [ID]: { ...data.flags?.[ID], [TOKEN_FLAG]: { group: group.id, role, source: group.actor, placement } } }
+      });
     }
   }
   if (stale.size) await scene.deleteEmbeddedDocuments("Token", [...stale]);

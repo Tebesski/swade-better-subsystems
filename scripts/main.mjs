@@ -7,6 +7,7 @@ import { participantActor, syncActingToken, tokenInfo } from "./actors.mjs";
 import { registerIntegration } from "./integration.mjs";
 import { ChaseBoard } from "./board.mjs";
 import { subsystemManager, manageChases, ChaseSoundSettings } from "./dialogs.mjs";
+import { manageDramaticTasks, registerDramaticTaskBoard } from "./dramatic-board.mjs";
 
 let board;
 let opening = false;
@@ -38,7 +39,9 @@ async function open() {
   if (opening) return;
   opening = true;
   try {
-    if (await subsystemManager() === "chase") await openChases();
+    const subsystem = await subsystemManager();
+    if (subsystem === "chase") await openChases();
+    else if (subsystem === "dramatic") await manageDramaticTasks();
   } catch (error) {
     notifyError(error);
   } finally {
@@ -58,6 +61,7 @@ Hooks.once("ready", () => {
   game.modules.get(ID).api = { open };
   registerRequests();
   registerIntegration();
+  registerDramaticTaskBoard();
   void organizeChaseScenes().catch(notifyError);
   if (getChase(canvas.scene)) {
     void show(canvas.scene).catch(notifyError);

@@ -6,6 +6,7 @@ import {
   undoMove, shuffleTrack, redraw, toggleTrackCard, toggleTrackPreview, CARD_BACKS, DEFAULT_CARD_BACK, restartChase
 } from "./chase.mjs";
 import { operatorFor, participantActor, participantStats, syncChaseTokens, vehicleCrew } from "./actors.mjs";
+import { updateDramaticTask } from "./dramatic.mjs";
 
 const REQUEST = "chaseRequest";
 const REPLY = "chaseReply";
@@ -128,7 +129,7 @@ export async function createScene(config, tokens = []) {
   const folder = await enqueue(prepareChaseFolder);
   const scene = await foundry.documents.Scene.create({
     name, folder: folder.id, width: 1600, height: 900, padding: 0, navigation: true,
-    grid: { type: CONST.GRID_TYPES.GRIDLESS }, tokenVision: false, fog: { exploration: false },
+    grid: { type: CONST.GRID_TYPES.SQUARE, size: 100 }, tokenVision: false, fog: { exploration: false },
     levels: [{ name: sbsI18n("swade-better-subsystems.UI.Chase_1ae6e6416a"), background: { src: backgroundFor(state) } }],
     flags: { [ID]: { [FLAG]: JSON.stringify(state) } }
   });
@@ -480,7 +481,8 @@ function execute(request, user) {
   return enqueue(() => {
     check(game.users.activeGM?.id === game.user.id, sbsI18n("swade-better-subsystems.UI.TheprimaryGMchangedTryagain_ff74622643"));
     check(user.isGM || user.active, sbsI18n("swade-better-subsystems.UI.Therequestingplayerisdisconnected_1e493db809"));
-    return update(game.scenes.get(request.scene), request, user);
+    const scene = game.scenes.get(request.scene);
+    return request.subsystem === "dramatic" ? updateDramaticTask(scene, request, user) : update(scene, request, user);
   });
 }
 
@@ -530,10 +532,10 @@ export function registerRequests() {
   });
 }
 
-export async function dispatch(scene, state, command, data = {}) {
+export async function dispatch(scene, state, command, data = {}, subsystem) {
   const gm = game.users.activeGM;
   check(gm, sbsI18n("swade-better-subsystems.UI.AGMmustbeconnectedto_a295c9d380"));
-  const request = { scene: scene.id, revision: state.revision, id: newId(), command, data };
+  const request = { scene: scene.id, revision: state?.revision ?? 0, id: newId(), command, data, subsystem };
   if (gm.id === game.user.id) return execute(request, game.user);
   check(!inFlight, sbsI18n("swade-better-subsystems.UI.WaitfortheGMtoresolve_0dd4768c19"));
   inFlight = true;

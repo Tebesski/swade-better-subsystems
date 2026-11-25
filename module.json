@@ -1,7 +1,7 @@
 {
   "id": "swade-better-subsystems",
   "title": "SWADE Better Subsystems",
-  "description": "Run Savage Worlds chases on an illustrated, synchronized scene with Chase Cards, Action Cards, and player maneuvers.",
+  "description": "Run Savage Worlds Chases and Dramatic Tasks with shared trackers, Action Cards, and native SWADE rolls.",
   "version": "#{VERSION}#",
   "compatibility": {
     "minimum": "14",
