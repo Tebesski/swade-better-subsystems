@@ -5,17 +5,25 @@ export const FLAG = "chase";
 export const CARD_BACKS = { get blue() { return sbsI18n("swade-better-subsystems.UI.ClassicBlue_0060dc79c9"); }, get red() { return sbsI18n("swade-better-subsystems.UI.ClassicRed_f33b0dfe7f"); } };
 export const DEFAULT_CARD_BACK = "blue";
 export const PRESETS = {
-  foot: { get label() { return sbsI18n("swade-better-subsystems.UI.FootorBike_4e21fa2857"); }, get skill() { return sbsI18n("swade-better-subsystems.UI.Athletics_ec1345a87f"); }, range: 5 },
-  mount: { get label() { return sbsI18n("swade-better-subsystems.UI.MountorWagon_e79a06ec69"); }, get skill() { return sbsI18n("swade-better-subsystems.UI.Riding_e9d7b76127"); }, range: 5 },
-  cars: { get label() { return sbsI18n("swade-better-subsystems.UI.Vehicle_a62394ba4a"); }, get skill() { return sbsI18n("swade-better-subsystems.UI.Driving_d61f3033cb"); }, range: 5 },
-  airplanes: { get label() { return sbsI18n("swade-better-subsystems.UI.AirplaneorSpaceship_ca67d8a70c"); }, get skill() { return sbsI18n("swade-better-subsystems.UI.Piloting_025fbd244e"); }, range: 25 },
-  watercraft: { get label() { return sbsI18n("swade-better-subsystems.UI.Watercraft_ca6e914331"); }, get skill() { return sbsI18n("swade-better-subsystems.UI.Boating_18761524b7"); }, range: 25 }
+  foot: { get label() { return sbsI18n("swade-better-subsystems.UI.FootorBike_4e21fa2857"); }, skill: "Athletics", range: 5 },
+  mount: { get label() { return sbsI18n("swade-better-subsystems.UI.MountorWagon_e79a06ec69"); }, skill: "Riding", range: 5 },
+  cars: { get label() { return sbsI18n("swade-better-subsystems.UI.Vehicle_a62394ba4a"); }, skill: "Driving", range: 5 },
+  airplanes: { get label() { return sbsI18n("swade-better-subsystems.UI.AirplaneorSpaceship_ca67d8a70c"); }, skill: "Piloting", range: 25 },
+  watercraft: { get label() { return sbsI18n("swade-better-subsystems.UI.Watercraft_ca6e914331"); }, skill: "Boating", range: 25 }
 };
 export const EVENTS = {
   get deal() { return sbsI18n("swade-better-subsystems.UI.Dealaninitiativeround_1ba7a05027"); }, get flip() { return sbsI18n("swade-better-subsystems.UI.RevealaChaseCard_d6ac9b8060"); }, get move() { return sbsI18n("swade-better-subsystems.UI.Moveaparticipant_a68893c36e"); },
   get complication() { return sbsI18n("swade-better-subsystems.UI.Triggeracomplication_ba24ac26e2"); }, get impact() { return sbsI18n("swade-better-subsystems.UI.Collisionorcriticalfailure_15c1b3f705"); }, get flee() { return sbsI18n("swade-better-subsystems.UI.Escapethechase_2c7c527535"); }
 };
-export const SKILLS = [sbsI18n("swade-better-subsystems.UI.Athletics_ec1345a87f"), sbsI18n("swade-better-subsystems.UI.Driving_d61f3033cb"), sbsI18n("swade-better-subsystems.UI.Piloting_025fbd244e"), sbsI18n("swade-better-subsystems.UI.Riding_e9d7b76127"), sbsI18n("swade-better-subsystems.UI.Boating_18761524b7")];
+const SKILL_LABELS = {
+  Athletics: "swade-better-subsystems.UI.Athletics_ec1345a87f",
+  Riding: "swade-better-subsystems.UI.Riding_e9d7b76127",
+  Driving: "swade-better-subsystems.UI.Driving_d61f3033cb",
+  Piloting: "swade-better-subsystems.UI.Piloting_025fbd244e",
+  Boating: "swade-better-subsystems.UI.Boating_18761524b7",
+};
+export const SKILLS = Object.keys(SKILL_LABELS);
+export const chaseSkillLabel = skill => Object.hasOwn(SKILL_LABELS, skill) ? sbsI18n(SKILL_LABELS[skill]) : skill;
 export const SUITS = {
   C: { symbol: "♣", get name() { return sbsI18n("swade-better-subsystems.UI.Clubs_98348a9036"); }, priority: 1, mod: -2, penalty: "critical" },
   D: { symbol: "♦", get name() { return sbsI18n("swade-better-subsystems.UI.Diamonds_dc95f33b58"); }, priority: 2, red: true, mod: -2, penalty: "bump" },
@@ -31,12 +39,12 @@ export const DECK = [
 export const MOVES = {
   changeFree: { get title() { return sbsI18n("swade-better-subsystems.UI.ChangePosition_40f28e95e9"); }, action: "F", roll: true,
     get detail() { return sbsI18n("swade-better-subsystems.UI.RollamaneuveringTraitonceper_4bc96b28c0"); } },
-  changeAction: { get title() { return sbsI18n("swade-better-subsystems.UI.ChangePosition2_6ada0c11eb"); }, action: "A", roll: true, get help() { return sbsI18n("swade-better-subsystems.UI.changeFree_6c4f3132dd"); } },
+  changeAction: { get title() { return sbsI18n("swade-better-subsystems.UI.ChangePosition2_6ada0c11eb"); }, action: "A", roll: true, help: "changeFree" },
   drop: { get title() { return sbsI18n("swade-better-subsystems.UI.DropBack_e3c4c63d85"); }, action: "F",
     get detail() { return sbsI18n("swade-better-subsystems.UI.Inalinearchasedropback_d22d4870ad"); } },
   evadeFree: { get title() { return sbsI18n("swade-better-subsystems.UI.Evade_53e75daf07"); }, action: "F",
     get detail() { return sbsI18n("swade-better-subsystems.UI.Untilyournextturnattacksmade_a213d08f5a"); } },
-  evadeAction: { get title() { return sbsI18n("swade-better-subsystems.UI.Evade4_c7c6a10998"); }, action: "A", get help() { return sbsI18n("swade-better-subsystems.UI.evadeFree_0b1809317c"); } },
+  evadeAction: { get title() { return sbsI18n("swade-better-subsystems.UI.Evade4_c7c6a10998"); }, action: "A", help: "evadeFree" },
   steady: { get title() { return sbsI18n("swade-better-subsystems.UI.HoldSteady_8923414e94"); }, action: "F",
     get detail() { return sbsI18n("swade-better-subsystems.UI.YouandyourcrewignoreRunning_2ff98cb85a"); } },
   flee: { get title() { return sbsI18n("swade-better-subsystems.UI.Flee_4c629e5d13"); }, action: "A", roll: true,
@@ -116,7 +124,7 @@ export function restartChase(state) {
   return fresh;
 }
 
-export function record(state, text, tone = sbsI18n("swade-better-subsystems.UI.normal_317b32c143")) {
+export function record(state, text, tone = "normal") {
   const item = { id: newId(), round: state.round, text, tone };
   state.log.unshift(item);
   state.log.length = Math.min(30, state.log.length);
@@ -127,7 +135,7 @@ export function effect(state, key) {
   if (!state.effects.includes(key)) state.effects.push(key);
 }
 
-export function addCards(state, count, side = sbsI18n("swade-better-subsystems.UI.right_27042f4e6e")) {
+export function addCards(state, count, side = "right") {
   if (state.cards.length + count > LAST_CARD) throw new Error(sbsI18n("swade-better-subsystems.UI.Thetrackdeckhasnomore_a2824c505e"));
   if (state.trackDeck.length < count) {
     state.trackDeck = shuffle(DECK.filter(code => !state.cards.some(card => card.code === code)));
@@ -355,7 +363,7 @@ export function leave(state, group, status) {
 
 export function available(state, group, maneuver) {
   if (state.phase !== "running" || state.active !== group?.id || state.pending || !group || group.status !== "chasing" || group.lostTurn) return false;
-  if (group.grappled && ![sbsI18n("swade-better-subsystems.UI.changeFree_6c4f3132dd"), sbsI18n("swade-better-subsystems.UI.changeAction_12d42311f3")].includes(maneuver)) return false;
+  if (group.grappled && !["changeFree", "changeAction"].includes(maneuver)) return false;
   if (maneuver === "changeFree" || maneuver === "changeAction") return !group.changed;
   if (maneuver === "drop") return !group.changed && state.layout === "line";
   if (maneuver.startsWith("evade")) return group.evadeRound !== state.round;
@@ -395,7 +403,7 @@ export function rollSpec(state, group, maneuver, target) {
     return { label: sbsI18n("swade-better-subsystems.UI.Defendagainst_ef93db6cd4", {p0: (MOVES[state.pending.maneuver].title)}), mods };
   }
   if (!MOVES[maneuver] || !available(state, group, maneuver)) return null;
-  if (["drop", sbsI18n("swade-better-subsystems.UI.evadeFree_0b1809317c"), sbsI18n("swade-better-subsystems.UI.evadeAction_65ca4443e8"), "steady"].includes(maneuver)) return null;
+  if (["drop", "evadeFree", "evadeAction", "steady"].includes(maneuver)) return null;
   if (["force", "ram", "board"].includes(maneuver) && !foesOnCard(state, group).some(other => other.id === target)) return null;
   if (maneuver.startsWith("change")) {
     if (maneuver === "changeAction") add(sbsI18n("swade-better-subsystems.UI.ChangePositionasanaction_3aba46c8e5"), 2);

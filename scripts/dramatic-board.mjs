@@ -1,5 +1,5 @@
 import { ID, cardInfo, newId, signed } from "./chase.mjs";
-import { esc, dispatch, notifyError, traitsFor, canSpendBenny } from "./foundry.mjs";
+import { esc, dispatch, notifyError, traitsFor, canSpendBenny, subsystemRollFlavor } from "./foundry.mjs";
 import { headerAnchor, bindHeaderAnchors } from "./dialogs.mjs";
 import { rulesAnchor, mountRulesOverlay } from "./rules-overlay.mjs";
 import { sourceDocument } from "./actors.mjs";
@@ -183,7 +183,7 @@ async function rollTask(scene, task, action, manual) {
   const makeRoll = () => {
     if (getDramaticTask(scene, task.id)?.revision !== task.revision) throw new Error(t("Changed"));
     const title = taskRollTitle(action);
-    const options = { rof: 1, title, flavour: title,
+    const options = { rof: 1, title, flavour: subsystemRollFlavor(title, context),
       additionalMods: taskRollModifiers(task, turn, action, choice.target, actor), sbsManeuver: true };
     return type === "attribute" ? actor.rollAttribute(key, options) : actor.rollSkill(key ?? null, options);
   };
@@ -207,7 +207,6 @@ async function rollTask(scene, task, action, manual) {
   }
   const message = game.messages.get(best.messageId);
   if (!message) throw new Error(t("InvalidRoll"));
-  await message.setFlag(ID, TASK_FLAG, context);
   await submit(scene, task, action, { id: turn.id, target: choice.target, message: message.id, trait: choice.trait });
 }
 
@@ -361,7 +360,7 @@ export class DramaticTaskBoard extends ApplicationV2 {
 
   #syncOutcome() {
     const task = getDramaticTask(this.scene, this.taskId);
-    const ended = task && ["success", "complete", "expired", "complication"].includes(task.phase);
+    const ended = task && ["success", "expired", "complication"].includes(task.phase);
     if (!this.#outcome && ended) {
       this.#outcome = document.createElement("section");
       this.#outcome.className = "sbs-task-outcome";
@@ -377,7 +376,7 @@ export class DramaticTaskBoard extends ApplicationV2 {
     const visible = !!ended && !task.outcomeDismissed;
     overlay.inert = !visible;
     if (ended) {
-      const success = ["success", "complete"].includes(task.phase);
+      const success = task.phase === "success";
       overlay.classList.toggle("success", success);
       overlay.querySelector("strong").textContent = (success ? task.successText : task.failureText) || t(success ? "SuccessDefault" : "FailureDefault");
     }
@@ -502,7 +501,11 @@ export function registerDramaticTaskBoard() {
   });
   Hooks.on("canvasReady", () => void sync(canvas.scene).catch(notifyError));
   Hooks.on("updateCombat", combat => {
-    if (board?.rendered && combat.scene?.id === board.scene.id) void board.render().catch(notifyError);
+    if (!board?.rendered || combat.scene?.id !== board.scene.id || !game.user.isGM) return;
+    const task = getDramaticTask(board.scene, board.taskId);
+    if (task && (task.phase === "setup" || task.phase === "running" && !activeTaskTurn(task))) {
+      void board.render().catch(notifyError);
+    }
   });
   Hooks.on("deleteScene", scene => {
     if (board?.scene.id === scene.id && board.rendered) void board.close().catch(notifyError);

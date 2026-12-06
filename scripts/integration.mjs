@@ -1,5 +1,5 @@
 import {t as sbsI18n} from "./i18n.mjs";
-import { current, distance, live } from "./chase.mjs";
+import { ID, FLAG, current, distance, live } from "./chase.mjs";
 import { belongsTo, participantActor, tokenInfo } from "./actors.mjs";
 import { getChase, logExternal, refreshVehicleTokens } from "./foundry.mjs";
 
@@ -23,8 +23,9 @@ function hasLabel(list, label) {
 }
 
 function removeLabels(list, labels) {
+  const matching = new Set(labels.flatMap(label => [label, game.i18n.localize(label)]));
   for (let i = list.length - 1; i >= 0; i--) {
-    if (labels.some(label => list[i].label === label || list[i].label === game.i18n.localize(label))) list.splice(i, 1);
+    if (matching.has(list[i].label)) list.splice(i, 1);
   }
 }
 
@@ -84,20 +85,32 @@ function addJoker(state, group, mods) {
 }
 
 function onChat(message) {
-  if (message.blind || message.whisper.length || message.flavor?.includes("Chase ·")) return;
+  if (game.users.activeGM?.id !== game.user.id || message.blind || message.whisper.length ||
+      message.getFlag(ID, "maneuver") || message.getFlag(ID, "rollContext")) return;
   const { scene: sceneId, token, actor: actorId } = message.speaker;
   const scene = game.scenes.get(sceneId ?? message.author?.viewedScene);
+  if (!scene?.getFlag(ID, FLAG)) return;
   const actor = scene?.tokens.get(token)?.actor ?? game.actors.get(actorId);
   if (!actor) return;
-  const publicFlavor = new DOMParser().parseFromString(message.flavor ?? "", "text/html").body.textContent.trim().slice(0, 140);
-  const rolls = message.rolls.map(roll => roll.total).filter(Number.isFinite);
-  const text = rolls.length ? `${publicFlavor || "Roll"} · ${rolls.join(", ")}`
-    : publicFlavor || sbsI18n("swade-better-subsystems.UI.Postedachataction_60360314f2");
-  logExternal(scene, actor, belongsTo, text);
+  logExternal(scene, actor, belongsTo, () => {
+    const publicFlavor = new DOMParser().parseFromString(message.flavor ?? "", "text/html").body.textContent.trim().slice(0, 140);
+    const rolls = message.rolls.map(roll => roll.total).filter(Number.isFinite);
+    return rolls.length ? `${publicFlavor || "Roll"} · ${rolls.join(", ")}`
+      : publicFlavor || sbsI18n("swade-better-subsystems.UI.Postedachataction_60360314f2");
+  });
+}
+
+function tagSubsystemRoll(message) {
+  // SWADE rebuilds the roll in its dialog, but preserves the supplied flavor.
+  const flavor = message.flavor;
+  if (!flavor?.startsWith('<span data-sbs-roll-context="')) return;
+  const marker = new DOMParser().parseFromString(flavor, "text/html").body.firstElementChild;
+  const context = marker?.dataset.sbsRollContext;
+  if (context) message.updateSource({ [`flags.${ID}.rollContext`]: context, flavor: marker.innerHTML });
 }
 
 function userAction(actor, options, userId, label) {
-  if (!actor || options.sbsInternal) return;
+  if (!actor || options.sbsInternal || game.users.activeGM?.id !== game.user.id) return;
   const user = game.users.get(userId);
   if (!user) return;
   const scene = game.scenes.get(user?.viewedScene) ?? game.scenes.active;
@@ -112,6 +125,7 @@ export function registerIntegration() {
     const context = chaseContext();
     if (context) addJoker(context.state, groupFor(context.state, context.scene, item.actor ?? actor), mods);
   });
+  Hooks.on("preCreateChatMessage", tagSubsystemRoll);
   Hooks.on("createChatMessage", onChat);
   Hooks.on("updateActor", (actor, changes, options, userId) => {
     if ("system" in changes) userAction(actor, options, userId, sbsI18n("swade-better-subsystems.UI.Updatedactorsheet_3dcb7e44b7"));

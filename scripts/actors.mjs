@@ -1,5 +1,4 @@
-import {t as sbsI18n} from "./i18n.mjs";
-import { ID, indexOf, live } from "./chase.mjs";
+import { ID, live } from "./chase.mjs";
 
 export const TOKEN_FLAG = "participant";
 export const tokenInfo = token => token?.getFlag(ID, TOKEN_FLAG);
@@ -17,7 +16,7 @@ function asActor(document) {
   return document?.documentName === "Token" ? document.actor : document;
 }
 
-export function sceneToken(scene, group, role = sbsI18n("swade-better-subsystems.UI.primary_986a1b7135")) {
+export function sceneToken(scene, group, role = "primary") {
   if (!group) return null;
   return scene?.tokens.find(token => {
     const info = tokenInfo(token);
@@ -35,8 +34,7 @@ export function vehicleCrew(actor) {
     .map(member => [member.actor.uuid, member.actor])).values()] : [];
 }
 
-export function operatorFor(group, scene) {
-  const primary = participantActor(group, scene);
+export function operatorFor(group, scene, primary = participantActor(group, scene)) {
   const assigned = asActor(sourceDocument(group?.operator));
   if (primary?.type === "vehicle") return assigned ?? primary.system.operator;
   if (primary?.type === "group") return assigned;
@@ -62,31 +60,36 @@ export function belongsTo(group, actor, scene) {
   if (!actor) return false;
   const primary = participantActor(group, scene);
   const original = asActor(sourceDocument(group.actor));
-  return [primary, original, operatorFor(group, scene), ...vehicleCrew(primary)]
+  return [primary, original, operatorFor(group, scene, primary), ...vehicleCrew(primary)]
     .some(candidate => candidate?.uuid === actor.uuid || (candidate?.id === actor.id && !candidate.isToken && !actor.isToken));
 }
 
 export async function syncChaseTokens(scene, state) {
   const level = scene.initialLevel.id;
   const existing = [...scene.tokens].filter(token => tokenInfo(token));
+  const tokensByGroup = Map.groupBy(existing, token => tokenInfo(token).group);
   const stale = new Set(existing.map(token => token.id));
   const changes = [];
   const creates = [];
   const entries = [];
   for (const group of live(state)) {
+    const rosterTokens = new Map((tokensByGroup.get(group.id) ?? [])
+      .filter(token => tokenInfo(token).source === group.actor)
+      .map(token => [tokenInfo(token).role, token]));
+    const primary = rosterTokens.get("primary");
     const source = sourceDocument(group.actor);
-    const actor = asActor(source);
+    // An unlinked token copied into the chase can outlive its source scene token.
+    const actor = asActor(source) ?? primary?.actor;
     if (!actor) continue;
-    const primary = sceneToken(scene, group);
     const chaseActor = primary?.actor ?? actor;
-    const operator = operatorFor(group, scene);
+    const operator = operatorFor(group, scene, chaseActor);
     const crew = new Map([operator, ...vehicleCrew(chaseActor)]
       .filter(member => member && member.uuid !== actor.uuid && member.uuid !== chaseActor.uuid)
       .map(member => [member.uuid, member]));
     const roster = [["primary", actor], ...crew];
     for (const [seat, [role, member]] of roster.entries()) {
-      const old = seat === 0 ? primary : sceneToken(scene, group, role);
-      const copied = role === "primary" && source.documentName === "Token" && !source.actorLink;
+      const old = rosterTokens.get(role);
+      const copied = role === "primary" && source?.documentName === "Token" && !source.actorLink;
       const template = old ?? (copied ? source : await member.getTokenDocument());
       const name = seat ? member.name : group.name;
       entries.push({ group, role, member, old, copied, template, name, source });
@@ -110,8 +113,9 @@ export async function syncChaseTokens(scene, state) {
   if (scene.width < width) sceneChanges.width = width;
   if (scene.height < height) sceneChanges.height = height;
   if (Object.keys(sceneChanges).length) await scene.update(sceneChanges);
+  const cardIndexes = new Map(state.cards.map((card, index) => [card.id, index]));
   for (const { group, role, member, old, copied, template, name, source, row } of entries) {
-    const index = indexOf(state, group.card);
+    const index = cardIndexes.get(group.card) ?? 0;
     const column = state.layout === "grid" ? index % 4 : index;
     const block = state.layout === "grid" ? Math.floor(index / 4) : 0;
     const point = { x: (1 + column * columnWidth) * size, y: (1 + block * blockHeight + row) * size };
@@ -137,7 +141,7 @@ export async function syncChaseTokens(scene, state) {
       });
     }
   }
-  if (stale.size) await scene.deleteEmbeddedDocuments("Token", [...stale]);
+  if (stale.size) await scene.deleteEmbeddedDocuments("Token", [...stale], { sbsInternal: true });
   if (creates.length) await scene.createEmbeddedDocuments("Token", creates);
   if (changes.length) await scene.updateEmbeddedDocuments("Token", changes);
 }
@@ -145,7 +149,7 @@ export async function syncChaseTokens(scene, state) {
 export function syncActingToken(scene, state) {
   if (!canvas.ready || canvas.scene?.id !== scene.id) return;
   const group = state.groups.find(entry => entry.id === state.active);
-  const tokens = canvas.tokens.placeables.filter(token => tokenInfo(token.document)?.group === group?.id && token.actor?.isOwner);
+  const tokens = group ? canvas.tokens.placeables.filter(token => tokenInfo(token.document)?.group === group.id && token.actor?.isOwner) : [];
   if (tokens.some(token => token.controlled)) return;
   const primary = sceneToken(scene, group)?.object;
   const selected = tokens.find(token => token === primary) ?? tokens[0];

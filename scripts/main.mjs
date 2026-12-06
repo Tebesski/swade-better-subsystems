@@ -25,7 +25,7 @@ async function show(scene) {
 async function openChases() {
   const scene = await manageChases();
   if (!scene) return;
-  await syncSavedChaseTokens(scene).catch(reportSyncError);
+  if (canvas.scene?.id === scene.id) await syncSavedChaseTokens(scene).catch(reportSyncError);
   await scene.view();
   await show(scene);
 }
@@ -58,7 +58,7 @@ Hooks.once("init", () => {
 });
 
 Hooks.once("ready", () => {
-  game.modules.get(ID).api = { open };
+  game.modules.get(ID).api = { open, openBoard: show };
   registerRequests();
   registerIntegration();
   registerDramaticTaskBoard();
@@ -89,6 +89,10 @@ Hooks.on("canvasReady", () => {
 
 Hooks.on("updateScene", (scene, changes, options) => {
   if (!sceneChanged(changes)) return;
+  if (options.sbsActivityOnly) {
+    if (board?.scene.id === scene.id && board.rendered) board.refreshActivity();
+    return;
+  }
   if (board?.scene.id === scene.id && board.rendered) void board.render().catch(notifyError);
   if (canvas.scene?.id !== scene.id) return;
   const state = getChase(scene);
@@ -99,6 +103,7 @@ Hooks.on("updateScene", (scene, changes, options) => {
     }
   }
   syncActingToken(scene, state);
+  if (!state.effects?.length) return;
   const defaults = globalSounds();
   for (const event of state.effects) {
     const own = state.sounds[event];
@@ -106,16 +111,24 @@ Hooks.on("updateScene", (scene, changes, options) => {
   }
 });
 
-for (const action of ["create", "update", "delete"]) {
+let selectionRefreshQueued = false;
+for (const action of ["create", "delete"]) {
   Hooks.on(`${action}Token`, token => {
-    if (!tokenInfo(token) || canvas.scene?.id !== token.parent?.id) return;
-    const state = getChase(token.parent);
-    if (state) syncActingToken(token.parent, state);
+    if (!tokenInfo(token) || canvas.scene?.id !== token.parent?.id || selectionRefreshQueued) return;
+    selectionRefreshQueued = true;
+    requestAnimationFrame(() => {
+      selectionRefreshQueued = false;
+      if (canvas.scene?.id !== token.parent?.id) return;
+      const state = getChase(token.parent);
+      if (state) syncActingToken(token.parent, state);
+    });
   });
 }
 
-Hooks.on("targetToken", user => {
-  if (user === game.user && board?.scene.id === canvas.scene?.id && board.rendered) void board.render().catch(notifyError);
+Hooks.on("targetToken", (user, token) => {
+  if (user !== game.user || !board?.rendered || board.scene.id !== canvas.scene?.id
+    || !tokenInfo(token.document)) return;
+  board.refreshTargets();
 });
 
 Hooks.on("updateActor", actor => {

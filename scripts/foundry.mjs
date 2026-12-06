@@ -5,7 +5,7 @@ import {
   dealRound, sortOrder, startTurn, finishTurn, leave, rollSpec, resolveRoll, unrolledManeuver, resolveMove,
   undoMove, shuffleTrack, redraw, toggleTrackCard, toggleTrackPreview, CARD_BACKS, DEFAULT_CARD_BACK, restartChase
 } from "./chase.mjs";
-import { operatorFor, participantActor, participantStats, syncChaseTokens, vehicleCrew } from "./actors.mjs";
+import { operatorFor, participantActor, participantStats, sceneToken, syncChaseTokens, vehicleCrew } from "./actors.mjs";
 import { updateDramaticTask } from "./dramatic.mjs";
 
 const REQUEST = "chaseRequest";
@@ -16,6 +16,7 @@ let inFlight = false;
 
 export const esc = value => String(value ?? "").replace(/[&<>"']/g, char =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+export const subsystemRollFlavor = (label, context) => `<span data-sbs-roll-context="${esc(context)}">${esc(label)}</span>`;
 export const skillFor = (state, group) => group?.skill || state.skill || PRESETS[state.preset].skill;
 export const globalSounds = () => game.settings.get(ID, "sounds");
 export const actorFor = operatorFor;
@@ -27,8 +28,9 @@ export const owns = (group, user = game.user, scene) =>
 
 export function getChase(scene) {
   const state = readJSON(scene?.getFlag(ID, FLAG));
-  if (!state) return null;
-  if (state.version < 2) {
+  if (!state || !Object.hasOwn(PRESETS, state.preset) || !Array.isArray(state.groups) ||
+      !Array.isArray(state.cards) || !state.cards.length || !Array.isArray(state.order)) return null;
+  if ((state.version ?? 1) < 2) {
     const pending = state.pending;
     const affected = pending?.type === "complication" && state.groups.find(group => group.id === pending.id)?.card;
     for (const card of state.cards) card.revealed = card.id === affected;
@@ -39,9 +41,12 @@ export function getChase(scene) {
   }
   for (const group of state.groups) {
     delete group.side;
-    for (const [key, value] of Object.entries(participantStats(group, scene))) {
-      delete group[key];
-      Object.defineProperty(group, key, { value, configurable: true, enumerable: false });
+    let stats;
+    for (const key of ["handling", "speed", "scale", "toughness"]) {
+      Object.defineProperty(group, key, {
+        get: () => (stats ??= participantStats(group, scene))[key],
+        configurable: true, enumerable: false
+      });
     }
   }
   return state;
@@ -93,12 +98,11 @@ function unfiledChaseScenes() {
 async function prepareChaseFolder() {
   const folders = game.folders.filter(folder => folder.type === "Scene");
   const managed = folders.find(folder => folder.getFlag(ID, "chaseFolder"));
-  if (managed) return managed;
-  const folder = folders.find(folder => folder.name === CHASE_FOLDER && !folder.folder) ??
+  const folder = managed ?? folders.find(folder => folder.name === CHASE_FOLDER && !folder.folder) ??
     await foundry.documents.Folder.create({ name: CHASE_FOLDER, type: "Scene" });
   const scenes = unfiledChaseScenes();
   if (scenes.length) await foundry.documents.Scene.updateDocuments(scenes.map(scene => ({ _id: scene.id, folder: folder.id })));
-  await folder.setFlag(ID, "chaseFolder", true);
+  if (!managed) await folder.setFlag(ID, "chaseFolder", true);
   return folder;
 }
 
@@ -199,7 +203,7 @@ export async function clearChaseConditions(scene, group, all = false) {
 async function resolveConsequence(scene, state, group) {
   const skill = skillFor(state, group);
   const primary = participantActor(group, scene);
-  const vehicle = primary?.type === "vehicle" || [sbsI18n("swade-better-subsystems.UI.Driving_d61f3033cb"), sbsI18n("swade-better-subsystems.UI.Piloting_025fbd244e"), sbsI18n("swade-better-subsystems.UI.Boating_18761524b7")].includes(skill);
+  const vehicle = primary?.type === "vehicle" || ["Driving", "Piloting", "Boating"].includes(skill);
   const driver = actorFor(group, scene);
   const roll = await dice(vehicle ? "2d6" : "1d6");
   let outcome;
@@ -232,13 +236,19 @@ async function resolveConsequence(scene, state, group) {
   effect(state, "impact");
 }
 
-function rollResult(user, data, group, scene) {
+function chaseRollContext(scene, state, group, maneuver, target) {
+  return `chase:${scene.id}:${state.revision}:${group.id}:${maneuver}:${target ?? ""}`;
+}
+
+function rollResult(user, data, group, scene, state) {
   if (data.message) {
     const message = game.messages.get(data.message);
     const actor = actorFor(group, scene);
     const roll = message?.rolls[0];
-    check(message?.author?.id === user.id && actor?.id === message.speaker?.actor && roll?.rollType === "trait" &&
-      message.flavor?.includes("Chase ·"),
+    const token = actor?.isToken ? actor.token : null;
+    check(actor && message?.author?.id === user.id && actor.id === message.speaker?.actor && roll?.rollType === "trait" &&
+      (!token || token.id === message.speaker.token && token.parent.id === message.speaker.scene) &&
+      message.getFlag(ID, "rollContext") === chaseRollContext(scene, state, group, data.maneuver, data.target),
       sbsI18n("swade-better-subsystems.UI.TheSWADErollcouldnotbe_b2a7dcb0f1"));
     return { total: roll.total, critical: !!roll.isCritfail };
   }
@@ -246,23 +256,38 @@ function rollResult(user, data, group, scene) {
   return { total: numeric(data.total, -10000, 10000, sbsI18n("swade-better-subsystems.UI.Enteravalidfinalrolltotal_b52fbd684a")), critical: !!data.critical };
 }
 
-async function playDamage(state) {
+export async function postRamDamage(scene, source, target, count) {
+  const token = sceneToken(scene, target);
+  const useCombat = game.modules.get("swade-better-combat")?.active && token?.actor?.system.wounds &&
+    typeof CONFIG.Dice.DamageRoll === "function";
+  const formula = `${count}d6x`;
+  const roll = useCombat ? await new CONFIG.Dice.DamageRoll(formula).evaluate() : await dice(formula);
+  await roll.toMessage({
+    speaker: ChatMessage.getSpeaker({actor: participantActor(source, scene), scene}),
+    flavor: `Ram damage against ${esc(target.name)}`,
+    flags: { [ID]: { maneuver: true }, ...(useCombat ? { swade: { targets: [{ uuid: token.uuid, name: token.name }] } } : {}) }
+  }, {messageMode: game.settings.get("core", "messageMode")});
+  return {total: roll.total, useCombat: !!useCombat};
+}
+
+async function playDamage(state, scene) {
   const { id, target, attackDice, defendDice } = state.pending;
   const attacker = state.groups.find(group => group.id === id);
   const defender = state.groups.find(group => group.id === target);
-  const attack = await dice(`${attackDice}d6x`);
-  const defend = await dice(`${defendDice}d6x`);
-  await attack.toMessage({ flavor: `Ram damage against ${esc(defender.name)}` });
-  await defend.toMessage({ flavor: `Ram damage against ${esc(attacker.name)}` });
-  record(state, `Ram damage · ${defender.name} takes ${attack.total}, ${attacker.name} takes ${defend.total}. Apply damage on their sheets.`, "danger");
+  const attack = await postRamDamage(scene, attacker, defender, attackDice);
+  const defend = await postRamDamage(scene, defender, attacker, defendDice);
+  const next = attack.useCombat && defend.useCombat ? "Resolve damage from the chat cards."
+    : attack.useCombat || defend.useCombat ? "Use the damage card when available. Apply the other result on the participant’s sheet."
+    : "Apply damage on their sheets.";
+  record(state, `Ram damage · ${defender.name} takes ${attack.total}, ${attacker.name} takes ${defend.total}. ${next}`, "danger");
   state.pending = null;
 }
 
 const gmCommands = new Set([
-  "settings", sbsI18n("swade-better-subsystems.UI.addGroup_f1cb82e827"), sbsI18n("swade-better-subsystems.UI.editGroup_5850b20cc4"), sbsI18n("swade-better-subsystems.UI.removeGroup_e0e953c021"), "place", "track", sbsI18n("swade-better-subsystems.UI.shuffleTrack_c9933df7b4"),
-  "deal", "activate", sbsI18n("swade-better-subsystems.UI.setCard_492bad545e"), "clear", "damage", "end", "restart", "restore", sbsI18n("swade-better-subsystems.UI.revealAll_b30d2a7f69"), sbsI18n("swade-better-subsystems.UI.flipCard_64de4ced7e"), "bump"
+  "settings", "addGroup", "editGroup", "removeGroup", "place", "track", "shuffleTrack",
+  "deal", "activate", "setCard", "clear", "damage", "end", "restart", "restore", "revealAll", "flipCard", "bump"
 ]);
-const tokenCommands = new Set([sbsI18n("swade-better-subsystems.UI.addGroup_f1cb82e827"), sbsI18n("swade-better-subsystems.UI.editGroup_5850b20cc4"), sbsI18n("swade-better-subsystems.UI.removeGroup_e0e953c021"), "place", "restart", "restore", "track", "undo", "move", "stop", "roll"]);
+const tokenCommands = new Set(["addGroup", "editGroup", "removeGroup", "restart", "restore", "track", "undo", "move", "stop"]);
 
 async function update(scene, request, user) {
   const { command, data, revision } = request;
@@ -273,6 +298,8 @@ async function update(scene, request, user) {
   const group = state.groups.find(entry => entry.id === data.id);
   const active = current(state);
   const oldBackground = backgroundFor(state);
+  const oldCard = group?.card;
+  const oldStatus = group?.status;
   state.effects = [];
   switch (command) {
     case "settings": {
@@ -298,6 +325,7 @@ async function update(scene, request, user) {
       const destination = state.cards.find(card => card.id === data.card);
       if (command === "editGroup") {
         check(group, sbsI18n("swade-better-subsystems.UI.Participantnotfound_d700c6031d"));
+        if (group.actor !== values.actor || group.operator !== values.operator) await clearChaseConditions(scene, group, true);
         Object.assign(group, values);
       } else addGroup(state, values);
       const edited = group ?? state.groups.at(-1);
@@ -382,7 +410,7 @@ async function update(scene, request, user) {
       break;
     case "damage":
       check(state.pending?.type === "damage", sbsI18n("swade-better-subsystems.UI.Norammingdamageispending_30244cfd14"));
-      await playDamage(state);
+      await playDamage(state, scene);
       break;
     case "bump": {
       check(state.phase === "running" && group?.status === "chasing" && !state.pending, sbsI18n("swade-better-subsystems.UI.ABumpisunavailablenow_6eccdf13ba"));
@@ -436,7 +464,7 @@ async function update(scene, request, user) {
       break;
     case "roll": {
       check(owns(group, user, scene) && rollSpec(state, group, data.maneuver, data.target), sbsI18n("swade-better-subsystems.UI.Thisrollisunavailable_8b7807e2e0"));
-      const result = rollResult(user, data, group, scene);
+      const result = rollResult(user, data, group, scene, state);
       const critical = [];
       resolveRoll(state, group, data.maneuver, data.target, result, entry => critical.push(entry));
       for (const entry of critical) await resolveConsequence(scene, state, entry);
@@ -453,7 +481,10 @@ async function update(scene, request, user) {
   const changes = { [`flags.${ID}.${FLAG}`]: JSON.stringify(state) };
   if (scene.name !== state.name) changes.name = state.name;
   await scene.update(changes, { sbsRestart: command === "restart" });
-  if (tokenCommands.has(command)) {
+  // Rolls only affect canvas placement when a participant escapes.
+  const syncTokens = tokenCommands.has(command) ||
+    group?.card !== oldCard || group?.status !== oldStatus;
+  if (syncTokens) {
     try {
       await syncChaseTokens(scene, state);
     } catch (error) {
@@ -469,12 +500,19 @@ function enqueue(operation) {
   return work;
 }
 
+const pendingTokenSyncs = new WeakMap();
+
 export function syncSavedChaseTokens(scene) {
-  return enqueue(async () => {
+  if (!scene || game.users.activeGM?.id !== game.user.id) return Promise.resolve();
+  const pending = pendingTokenSyncs.get(scene);
+  if (pending) return pending;
+  const work = enqueue(async () => {
     if (game.users.activeGM?.id !== game.user.id) return;
     const state = getChase(scene);
     if (state) await syncChaseTokens(scene, state);
-  });
+  }).finally(() => pendingTokenSyncs.delete(scene));
+  pendingTokenSyncs.set(scene, work);
+  return work;
 }
 
 function execute(request, user) {
@@ -486,17 +524,32 @@ function execute(request, user) {
   });
 }
 
-export function logExternal(scene, actor, matches, text) {
+const pendingActivity = new WeakMap();
+
+export function logExternal(scene, actor, matches, describe) {
   if (game.users.activeGM?.id !== game.user.id || !scene) return;
   const expected = getChase(scene);
+  if (expected?.phase !== "running") return;
   const group = expected && current(expected);
-  if (!group || !matches(group, actor, scene) || expected.phase !== "running") return;
+  if (!group || !matches(group, actor, scene)) return;
+  const text = `${actor.name} · ${typeof describe === "function" ? describe() : describe}`;
+  const pending = pendingActivity.get(scene);
+  if (pending?.round === expected.round && pending.active === group.id && pending.revision === expected.revision) {
+    pending.entries.push(text);
+    return;
+  }
+  const batch = { round: expected.round, active: group.id, revision: expected.revision, entries: [text] };
+  pendingActivity.set(scene, batch);
   return enqueue(async () => {
+    if (pendingActivity.get(scene) === batch) pendingActivity.delete(scene);
+    if (game.users.activeGM?.id !== game.user.id) return;
     const state = getChase(scene);
-    if (!state || state.phase !== "running") return;
+    if (state?.phase !== "running" || !game.scenes.has(scene.id)) return;
     state.effects = [];
-    record(state, `${actor.name} · ${text}`);
-    await scene.setFlag(ID, FLAG, JSON.stringify(state));
+    for (const entry of batch.entries.slice(-30)) {
+      record(state, entry).round = batch.round;
+    }
+    await scene.update({ [`flags.${ID}.${FLAG}`]: JSON.stringify(state) }, { sbsActivityOnly: true });
   }).catch(error => console.error(ID, error));
 }
 
@@ -507,12 +560,7 @@ export function refreshVehicleTokens(actor) {
     return state?.phase !== "ended" && state?.groups.some(group => participantActor(group, scene)?.uuid === actor.uuid);
   });
   if (!scenes.length) return;
-  return enqueue(async () => {
-    for (const scene of scenes) {
-      const state = getChase(scene);
-      if (state) await syncChaseTokens(scene, state);
-    }
-  }).catch(notifyError);
+  return Promise.all(scenes.map(syncSavedChaseTokens)).catch(notifyError);
 }
 
 function changedFlag(changes, flag) {
@@ -568,14 +616,18 @@ export function traitsFor(actor, skillName) {
   return { attributes, skills, defaultValue: skill ? `skill:${skill.id}` : "untrained" };
 }
 
-export async function rollTrait(scene, state, group, spec, trait) {
+export async function rollTrait(scene, state, group, spec, trait, maneuver, target) {
+  check(getChase(scene)?.revision === state.revision, sbsI18n("swade-better-subsystems.UI.Thechasechangedwhileyouwere_6ab79254ac"));
   const actor = actorFor(group, scene);
   check(actor?.rollSkill, sbsI18n("swade-better-subsystems.UI.AssignaSWADEcharacterasthe_c47053c112"));
   const title = sbsI18n("swade-better-subsystems.UI.Chase_5abf9dea99", {p0: (spec.label)});
   // An actor may still be in another combat with an Action Card of their own.
   const inheritedJoker = actor.hasJoker ? [{ label: sbsI18n("swade-better-subsystems.UI.RemovecombattrackerJoker_a14ebee72a"), value: -2 }] : [];
   if (group.groupRoll && !actor.isWildcard) ui.notifications.info(sbsI18n("swade-better-subsystems.UI.UseGroupRollintheSWADE_6257e57e87"));
-  const options = { rof: 1, title, flavour: title, additionalMods: [...spec.mods, ...inheritedJoker], sbsManeuver: true };
+  const options = {
+    rof: 1, title, flavour: subsystemRollFlavor(title, chaseRollContext(scene, state, group, maneuver, target)),
+    additionalMods: [...spec.mods, ...inheritedJoker], sbsManeuver: true
+  };
   const [type, key] = trait.split(":");
   if (type === "attribute") return actor.rollAttribute(key, options);
   return actor.rollSkill(key ?? null, options);

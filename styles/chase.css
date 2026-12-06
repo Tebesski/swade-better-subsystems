@@ -92,6 +92,8 @@
   aspect-ratio: 2 / 3; border: 0; background: transparent; border-radius: 4px; position: relative; perspective: 260px;
 }
 .sbs-card-art { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 4px; }
+.sbs-card-fallback { display: grid; place-items: center; background: #fffaf0; color: #242021; font-weight: bold; }
+.sbs-card-fallback.red { color: #a02427; }
 .sbs-card-outgoing { position: absolute; inset: 0; pointer-events: none; }
 .sbs-slot.destination .sbs-card { outline: 2px solid var(--color-shadow-primary, #e69e42); outline-offset: 2px; }
 .sbs-extension { display: grid; align-items: center; align-content: center; }

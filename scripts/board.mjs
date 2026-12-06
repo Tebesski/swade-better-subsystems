@@ -1,5 +1,5 @@
 import {t as sbsI18n, a as sbsI18nAttribute} from "./i18n.mjs";
-import { PRESETS, MOVES, cardInfo, cardFaceUp, backgroundFor, cardBackFor, live, current, distance, destinations, available, signed } from "./chase.mjs";
+import { PRESETS, MOVES, chaseSkillLabel, cardInfo, cardFaceUp, backgroundFor, cardBackFor, live, current, distance, destinations, available, signed } from "./chase.mjs";
 import { getChase, esc, owns, actorFor, canChoose, skillFor, dispatch, notifyError, actorDefaults } from "./foundry.mjs";
 import { participantActor, sceneToken, sourceDocument, tokenInfo } from "./actors.mjs";
 import {
@@ -20,16 +20,23 @@ const mime = "application/x-sbs-participant";
 let swadeDeckArt;
 
 function getSwadeDeckArt() {
-  return swadeDeckArt ??= foundry.utils.fetchJsonWithTimeout(CONFIG.Cards.presets.actionDeck.src).then(deck => {
+  const src = CONFIG.Cards?.presets?.actionDeck?.src;
+  return swadeDeckArt ??= (src ? foundry.utils.fetchJsonWithTimeout(src).then(deck => {
     return new Map(deck.cards.map(card => {
       const rank = ["J", "Q", "K", "A"][card.value - 11] ?? card.value;
       const code = card.system.isJoker ? (card.value === 99 ? "1X" : "2X") : `${rank}${card.suit[0].toUpperCase()}`;
       return [code, card.faces[0].img];
     }));
   }).catch(error => {
-    swadeDeckArt = null;
-    throw error;
-  });
+    console.warn("SWADE Better Subsystems | Could not load SWADE card artwork.", error);
+    return new Map();
+  }) : Promise.resolve(new Map()));
+}
+
+function cardArtwork(art, code, label) {
+  const src = art.get(code);
+  return src ? `<img class="sbs-card-art" src="${esc(src)}" alt="${esc(label)}" draggable="false">`
+    : `<span class="sbs-card-art sbs-card-fallback ${cardInfo(code)?.red ? "red" : ""}" role="img" aria-label="${esc(label)}">${esc(cardInfo(code)?.short ?? label)}</span>`;
 }
 
 function avatar(group, img = group.img) {
@@ -61,11 +68,11 @@ export class ChaseBoard extends ApplicationV2 {
   #canChoose(state) { return canChoose(state, game.user, this.scene); }
 
   async _renderHTML() {
+    const art = await getSwadeDeckArt();
     const state = getChase(this.scene);
     const app = document.createElement("div");
     app.className = "sbs-board";
     if (!state) return app;
-    const art = await getSwadeDeckArt();
     const gm = game.user.isGM;
     const active = current(state);
     if (state.active !== this.#activeId) {
@@ -74,7 +81,8 @@ export class ChaseBoard extends ApplicationV2 {
     }
     const focused = state.groups.find(group => group.id === this.#focused) ?? active ?? state.groups[0];
     const preset = PRESETS[state.preset];
-    const deal = gm && state.phase !== "ended" && !active && live(state).length;
+    const deal = gm && state.phase !== "ended" && !state.pending && !active &&
+      !state.order.some(turn => turn.status === "ready") && live(state).length;
     app.innerHTML = `
       <header class="sbs-header">
         <div class="sbs-heading"><div class="sbs-heading-title">
@@ -138,7 +146,8 @@ export class ChaseBoard extends ApplicationV2 {
         const groups = markers.get(card.id) ?? [];
         const target = destinationsForUser.some(choice => choice.id === card.id);
         const label = sbsI18n("swade-better-subsystems.UI.Card_c9caedb679", {p0: (index + 1), p1: (info?.label ?? sbsI18n("swade-better-subsystems.UI.Facedown_1702acf239"))});
-        const image = `<img class="sbs-card-art" src="${esc(faceUp ? art.get(card.code) : back)}" alt="${esc(label)}" draggable="false">`;
+        const image = faceUp ? cardArtwork(art, card.code, label)
+          : `<img class="sbs-card-art" src="${esc(back)}" alt="${esc(label)}" draggable="false">`;
         const action = target ? "move" : gm ? "flipCard" : null;
         const title = target ? sbsI18n("swade-better-subsystems.UI.Movehere_56f1247777") : gm ? `${faceUp ? sbsI18n("swade-better-subsystems.UI.Hide_ac20a57bfd") : sbsI18n("swade-better-subsystems.UI.Reveal_36b830bdb4")} Card ${index + 1}` : label;
         return `<article class="sbs-slot ${target ? "destination" : ""}" data-drop="${card.id}">
@@ -179,9 +188,9 @@ export class ChaseBoard extends ApplicationV2 {
           ${avatar(group)}<span><strong>${esc(group.name)}</strong>${status ? `<small>${esc(status)}</small>` : ""}</span>
         </button>
         ${activate ? button("activate", sbsI18n("swade-better-subsystems.UI.Activate_799fb8035e", {p0: (group.name)}), { symbol: "play", only: true, data: { id: group.id } }) : ""}
-        ${card ? `<button class="sbs-action-card" type="button" ${editable ? sbsI18n("swade-better-subsystems.UI.datadosetCard_acc1685923") : ""}
-          ${redraw ? 'data-redraw="true"' : ""} data-id="${group.id}" title="${card.label}${redraw ? sbsI18n("swade-better-subsystems.UI.Rightclicktoredraw_b5a8724973") : ""}"
-          aria-label="${card.label}"><img class="sbs-card-art" src="${esc(art.get(turn.code))}" alt="" draggable="false"></button>` : `<span class="sbs-action-placeholder">—</span>`}
+        ${card ? `<button class="sbs-action-card" type="button" ${editable ? 'data-do="setCard"' : ""}
+          ${redraw ? 'data-redraw="true"' : ""} data-id="${group.id}" title="${esc(card.label)}${redraw ? sbsI18nAttribute("swade-better-subsystems.UI.Rightclicktoredraw_b5a8724973") : ""}"
+          aria-label="${esc(card.label)}">${cardArtwork(art, turn.code, card.label)}</button>` : `<span class="sbs-action-placeholder">—</span>`}
       </li>`;
     }).join("")}</ol>`;
   }
@@ -227,7 +236,7 @@ export class ChaseBoard extends ApplicationV2 {
       <div class="sbs-buttons">
         ${gm && (canFinish || canRoll) ? button("manual", this.#manual ? sbsI18n("swade-better-subsystems.UI.UseNativeRolls_6bcacddcad") : sbsI18n("swade-better-subsystems.UI.EnterRollsManually_4ce0e9b674"),
           { symbol: this.#manual ? "dice" : "pen-to-square", only: true }) : ""}
-        ${canRoll ? button("roll", this.#manual ? sbsI18n("swade-better-subsystems.UI.EnterRollF_f6f75ae1fc") : `Roll ${skillFor(state, canRoll)} · F`,
+        ${canRoll ? button("roll", this.#manual ? sbsI18n("swade-better-subsystems.UI.EnterRollF_f6f75ae1fc") : `Roll ${chaseSkillLabel(skillFor(state, canRoll))} · F`,
           { symbol: "dice", data: { id: canRoll.id, maneuver } }) : ""}
         ${canMove ? button("pass", sbsI18n("swade-better-subsystems.UI.Pass_ebdf8cc00b"), { symbol: "forward-step" }) : ""}
         ${pending?.type === "damage" && gm ? button("damage", sbsI18n("swade-better-subsystems.UI.RollDamage_ecc37350f4"), { symbol: "dice" }) : ""}
@@ -306,11 +315,34 @@ export class ChaseBoard extends ApplicationV2 {
     }).join("")}</ol>`;
   }
 
+  refreshActivity() {
+    const panel = this.element.querySelector(".sbs-activity");
+    const state = getChase(this.scene);
+    if (!panel || !state) return;
+    const oldLog = panel.querySelector(".sbs-log");
+    const scrollTop = oldLog?.scrollTop ?? 0;
+    const focused = oldLog?.contains(document.activeElement) ? document.activeElement.dataset.entry : null;
+    oldLog?.remove();
+    panel.insertAdjacentHTML("beforeend", this.#activity(state));
+    const log = panel.querySelector(".sbs-log");
+    if (!log) return;
+    log.scrollTop = scrollTop;
+    if (focused) [...log.querySelectorAll("[data-entry]")].find(button => button.dataset.entry === focused)?.focus({ preventScroll: true });
+  }
+
+  refreshTargets() {
+    const targeted = new Set([...game.user.targets].map(token => tokenInfo(token.document)?.group));
+    for (const marker of this.element.querySelectorAll(".sbs-marker")) {
+      marker.classList.toggle("targeted", targeted.has(marker.dataset.id));
+    }
+  }
+
   _replaceHTML(content, target) {
     const oldTrack = target.querySelector(".sbs-track-scroll");
     const oldOrder = target.querySelector(".sbs-order");
     const trackScroll = oldTrack?.scrollLeft ?? 0;
     const orderScroll = oldOrder?.scrollTop ?? 0;
+    const activityScroll = target.querySelector(".sbs-log")?.scrollTop ?? 0;
     const animate = !matchMedia("(prefers-reduced-motion: reduce)").matches;
     const positions = animate && oldTrack ? this.#markerPositions(oldTrack) : null;
     const focus = target.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
@@ -319,6 +351,8 @@ export class ChaseBoard extends ApplicationV2 {
     if (!track) return;
     const order = target.querySelector(".sbs-order");
     if (order) order.scrollTop = orderScroll;
+    const log = target.querySelector(".sbs-log");
+    if (log) log.scrollTop = activityScroll;
     track.scrollLeft = trackScroll;
     const acting = track.querySelector(".sbs-marker.active");
     if (acting && acting.dataset.id !== oldTrack?.querySelector(".sbs-marker.active")?.dataset.id) {
@@ -379,12 +413,14 @@ export class ChaseBoard extends ApplicationV2 {
           { opacity: 1, transform: "translateY(0) rotate(0) scale(1)" }
         ], { duration: 310, delay: Math.min(dealt++, 9) * 22, easing: "cubic-bezier(.18,.75,.28,1)", fill: "backwards" });
       } else if (oldCard.dataset.face !== card.dataset.face || oldImage.getAttribute("src") !== image.getAttribute("src")) {
-        this.#flipCard(oldImage, image, Math.min(flipped++, 7) * 17);
+        if (image instanceof HTMLImageElement && oldImage instanceof HTMLImageElement) {
+          this.#flipCard(oldImage, image, Math.min(flipped++, 7) * 17);
+        }
       } else {
         // Keep in-flight artwork when a turn, target, or other control rerenders the board.
         const outgoing = oldCard.querySelector(".sbs-card-outgoing");
         if (outgoing || oldImage.getAnimations().length) {
-          oldImage.alt = image.alt;
+          if (image instanceof HTMLImageElement) oldImage.alt = image.alt;
           image.replaceWith(oldImage);
           if (outgoing) card.append(outgoing);
         }

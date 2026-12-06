@@ -1,6 +1,6 @@
 import {t as sbsI18n, a as sbsI18nAttribute} from "./i18n.mjs";
 import {
-  ID, ROOT, PRESETS, EVENTS, SKILLS, DECK, MOVES, CARD_BACKS, DEFAULT_CARD_BACK,
+  ID, ROOT, PRESETS, EVENTS, SKILLS, chaseSkillLabel, DECK, MOVES, CARD_BACKS, DEFAULT_CARD_BACK,
   cardInfo, cardBackFor, signed, foesOnCard, rollSpec
 } from "./chase.mjs";
 import { esc, getChase, actorFor, actorDefaults, createScene, dispatch, filePath, playSound, rollTrait,
@@ -94,7 +94,7 @@ export async function manageChases() {
     if (gm && scenes.length) buttons.push({ action: "delete", icon: "fa-solid fa-trash", label: sbsI18n("swade-better-subsystems.UI.Delete_e2d0a54968"), callback: selection });
     const result = await Dialog.wait({
       classes: style, window: { title: sbsI18n("swade-better-subsystems.UI.ChaseManager_f217616233") }, position: { width: 615 }, buttons,
-      content: scenes.length ? select(sbsI18n("swade-better-subsystems.UI.Chasescene_f9c90638ce"), sbsI18n("swade-better-subsystems.UI.scene_4f48f7207c"), scenes.map(scene => [
+      content: scenes.length ? select(sbsI18n("swade-better-subsystems.UI.Chasescene_f9c90638ce"), "scene", scenes.map(scene => [
         scene.id, scene.name + (getChase(scene).phase === "ended" ? " (finished)" : "")
       ]), scenes.find(scene => scene.id === canvas.scene?.id)?.id ?? scenes[0].id)
         : `<p>${sbsI18n("swade-better-subsystems.UI.CreateaChasescenetobegin_0a291bcc4c")}</p>`
@@ -130,14 +130,14 @@ async function launchChase() {
         <label class="sbs-preset">
           <input type="radio" name="preset" value="${id}" ${i === 0 ? "checked" : ""}>
           <img src="${ROOT}/assets/${id}.webp" alt="">
-          <span><strong>${preset.label}</strong><small>${sbsI18n("swade-better-subsystems.UI.percard_7dbed9f74e", {p0: (preset.skill), p1: (preset.range)})}</small></span>
+          <span><strong>${preset.label}</strong><small>${sbsI18n("swade-better-subsystems.UI.percard_7dbed9f74e", {p0: chaseSkillLabel(preset.skill), p1: (preset.range)})}</small></span>
         </label>`).join("")}
     </div>
-    ${input(sbsI18n("swade-better-subsystems.UI.Scenename_e3fe736a01"), sbsI18n("swade-better-subsystems.UI.name_82a3537ff0"), "", 'maxlength="100"')}
+    ${input(sbsI18n("swade-better-subsystems.UI.Scenename_e3fe736a01"), "name", "", 'maxlength="100"')}
     ${fileField(sbsI18n("swade-better-subsystems.UI.Scenebackdrop_1dc99bfc98"), "background", "", "image", sbsI18n("swade-better-subsystems.UI.Usepresetartwork_1cf62fa08a"))}
-    ${select(sbsI18n("swade-better-subsystems.UI.Tracklayout_bd2201c657"), sbsI18n("swade-better-subsystems.UI.layout_1dc5ae5b68"), [["line", sbsI18n("swade-better-subsystems.UI.Linear_e6950b45d2")], ["grid", sbsI18n("swade-better-subsystems.UI.Dogfight44_25bdb5b289")]], sbsI18n("swade-better-subsystems.UI.line_38a9c1e721"))}
-    ${input(sbsI18n("swade-better-subsystems.UI.ChaseCards_e96665b643"), sbsI18n("swade-better-subsystems.UI.length_0f82aca66a"), 9, sbsI18n("swade-better-subsystems.UI.min2max54required_a60822ae26"), sbsI18n("swade-better-subsystems.UI.number_12886f9d00"))}
-    ${controlled.length ? checkbox(`Import ${controlled.length} selected token${controlled.length === 1 ? "" : "s"}`, sbsI18n("swade-better-subsystems.UI.import_d942f64886"), true) : ""}
+    ${select(sbsI18n("swade-better-subsystems.UI.Tracklayout_bd2201c657"), "layout", [["line", sbsI18n("swade-better-subsystems.UI.Linear_e6950b45d2")], ["grid", sbsI18n("swade-better-subsystems.UI.Dogfight44_25bdb5b289")]], "line")}
+    ${input(sbsI18n("swade-better-subsystems.UI.ChaseCards_e96665b643"), "length", 9, 'min="2" max="54" required', "number")}
+    ${controlled.length ? checkbox(`Import ${controlled.length} selected token${controlled.length === 1 ? "" : "s"}`, "import", true) : ""}
   `, {
     width: 650, label: sbsI18n("swade-better-subsystems.UI.CreateChase_e61160ad3f"),
     render: (event, app) => {
@@ -153,7 +153,7 @@ async function launchChase() {
 
 function soundFields(values, volume, fallback = {}) {
   return `
-    ${input(sbsI18n("swade-better-subsystems.UI.Soundvolume_e36eb5a243"), sbsI18n("swade-better-subsystems.UI.volume_62d7a6b121"), Math.round(volume * 100), sbsI18n("swade-better-subsystems.UI.min0max100required_28ba89a6bc"), sbsI18n("swade-better-subsystems.UI.number_12886f9d00"))}
+    ${input(sbsI18n("swade-better-subsystems.UI.Soundvolume_e36eb5a243"), "volume", Math.round(volume * 100), 'min="0" max="100" required', "number")}
     ${Object.entries(EVENTS).map(([key, label]) => fileField(label, key, values[key], "audio", fallback[key] || "")).join("")}`;
 }
 
@@ -178,10 +178,10 @@ export class ChaseSoundSettings extends Dialog {
 
 export async function editSettings(scene, state) {
   const form = await ask(sbsI18n("swade-better-subsystems.UI.ChaseSettings_aa870a036b"), `
-    ${input(sbsI18n("swade-better-subsystems.UI.Scenename_e3fe736a01"), sbsI18n("swade-better-subsystems.UI.name_82a3537ff0"), state.name, sbsI18n("swade-better-subsystems.UI.maxlength100required_49b8bb68f0"))}
-    ${select("Preset", sbsI18n("swade-better-subsystems.UI.preset_d410850fd5"), Object.entries(PRESETS).map(([id, entry]) => [id, entry.label]), state.preset)}
-    ${select(sbsI18n("swade-better-subsystems.UI.Maneuveringskill_bc2eb3d42a"), sbsI18n("swade-better-subsystems.UI.skill_9c53c074d7"), [["", `Preset · ${PRESETS[state.preset].skill}`], ...SKILLS.map(skill => [skill, skill])], state.skill ?? "")}
-    ${input(sbsI18n("swade-better-subsystems.UI.RangeIncrement_5fa24ede03"), sbsI18n("swade-better-subsystems.UI.range_2269c0be00"), state.range, sbsI18n("swade-better-subsystems.UI.min1max10000required_7b2be559bc"), sbsI18n("swade-better-subsystems.UI.number_12886f9d00"))}
+    ${input(sbsI18n("swade-better-subsystems.UI.Scenename_e3fe736a01"), "name", state.name, 'maxlength="100" required')}
+    ${select("Preset", "preset", Object.entries(PRESETS).map(([id, entry]) => [id, entry.label]), state.preset)}
+    ${select(sbsI18n("swade-better-subsystems.UI.Maneuveringskill_bc2eb3d42a"), "skill", [["", `Preset · ${chaseSkillLabel(PRESETS[state.preset].skill)}`], ...SKILLS.map(skill => [skill, chaseSkillLabel(skill)])], state.skill ?? "")}
+    ${input(sbsI18n("swade-better-subsystems.UI.RangeIncrement_5fa24ede03"), "range", state.range, 'min="1" max="10000" required', "number")}
     ${fileField(sbsI18n("swade-better-subsystems.UI.Custombackdrop_5333b68c9b"), "background", state.background, "image")}
     <fieldset>
       <legend>${sbsI18n("swade-better-subsystems.UI.CardBack_f3c92ca3ea")}</legend>
@@ -219,7 +219,7 @@ export async function editSettings(scene, state) {
     form.elements.preset.addEventListener("change", event => {
       const preset = PRESETS[event.target.value];
       form.elements.range.value = preset.range;
-      form.elements.skill.options[0].textContent = sbsI18n("swade-better-subsystems.UI.Preset_317f67f969", {p0: (preset.skill)});
+      form.elements.skill.options[0].textContent = sbsI18n("swade-better-subsystems.UI.Preset_317f67f969", {p0: chaseSkillLabel(preset.skill)});
     });
   } });
   if (!form) return;
@@ -235,14 +235,14 @@ export async function editParticipant(scene, state, group, card) {
   const operators = actors.filter(actor => !["vehicle", "group"].includes(actor.type)).map(actor => [actor.uuid, actor.name]);
   const values = group ?? { ...actorDefaults(), card: card || state.cards[0].id };
   const form = await ask(group ? sbsI18n("swade-better-subsystems.UI.EditParticipant_b6e3e6b21d") : sbsI18n("swade-better-subsystems.UI.AddParticipant_4d22ff5d34"), `
-    ${select("Actor", sbsI18n("swade-better-subsystems.UI.actor_50c9c4aeb4"), [["", sbsI18n("swade-better-subsystems.UI.CustomparticipantGMrolls_063b9153cd")], ...choices], values.actor)}
-    ${input(sbsI18n("swade-better-subsystems.UI.Displayname_2b7f6a84de"), sbsI18n("swade-better-subsystems.UI.name_82a3537ff0"), values.name, sbsI18n("swade-better-subsystems.UI.maxlength80required_602a746d96"))}
+    ${select("Actor", "actor", [["", sbsI18n("swade-better-subsystems.UI.CustomparticipantGMrolls_063b9153cd")], ...choices], values.actor)}
+    ${input(sbsI18n("swade-better-subsystems.UI.Displayname_2b7f6a84de"), "name", values.name, 'maxlength="80" required')}
     ${select("Position", "card", state.cards.map((entry, i) => [entry.id, `Card ${i + 1}`]), values.card)}
-    ${select(sbsI18n("swade-better-subsystems.UI.Operatoroverride_9f1905f8ed"), sbsI18n("swade-better-subsystems.UI.operator_06e55b6334"), [["", sbsI18n("swade-better-subsystems.UI.Useparticipantorvehiclecrew_66a38c4e09")], ...operators], values.operator ?? "")}
-    ${select(sbsI18n("swade-better-subsystems.UI.Maneuveringskill_bc2eb3d42a"), sbsI18n("swade-better-subsystems.UI.skill_9c53c074d7"), [["", `Chase default · ${skillFor(state)}`], ...SKILLS.map(skill => [skill, skill])], values.skill)}
+    ${select(sbsI18n("swade-better-subsystems.UI.Operatoroverride_9f1905f8ed"), "operator", [["", sbsI18n("swade-better-subsystems.UI.Useparticipantorvehiclecrew_66a38c4e09")], ...operators], values.operator ?? "")}
+    ${select(sbsI18n("swade-better-subsystems.UI.Maneuveringskill_bc2eb3d42a"), "skill", [["", `Chase default · ${chaseSkillLabel(skillFor(state))}`], ...SKILLS.map(skill => [skill, chaseSkillLabel(skill)])], values.skill)}
     ${fileField(sbsI18n("swade-better-subsystems.UI.Markerart_5c4cd8986f"), "img", values.img, "image")}
-    ${checkbox(sbsI18n("swade-better-subsystems.UI.GrouprollforExtras_121d561988"), sbsI18n("swade-better-subsystems.UI.groupRoll_12a509ae18"), values.groupRoll)}
-    ${checkbox(sbsI18n("swade-better-subsystems.UI.Restrainedifboarded4tobreak_e5a0e67a28"), sbsI18n("swade-better-subsystems.UI.boardingRestraint_7be811ae75"), values.boardingRestraint)}
+    ${checkbox(sbsI18n("swade-better-subsystems.UI.GrouprollforExtras_121d561988"), "groupRoll", values.groupRoll)}
+    ${checkbox(sbsI18n("swade-better-subsystems.UI.Restrainedifboarded4tobreak_e5a0e67a28"), "boardingRestraint", values.boardingRestraint)}
   `, { label: group ? sbsI18n("swade-better-subsystems.UI.SaveParticipant_2a0d5380cf") : sbsI18n("swade-better-subsystems.UI.AddtoTrack_e361917d75"), render: (event, app) => {
     fileButtons(event, app);
     const form = app.element.querySelector("form");
@@ -254,7 +254,7 @@ export async function editParticipant(scene, state, group, card) {
       form.elements.img.value = defaults.img;
     });
   } });
-  if (form) await dispatch(scene, state, group ? sbsI18n("swade-better-subsystems.UI.editGroup_5850b20cc4") : sbsI18n("swade-better-subsystems.UI.addGroup_f1cb82e827"), { ...form, id: group?.id });
+  if (form) await dispatch(scene, state, group ? "editGroup" : "addGroup", { ...form, id: group?.id });
 }
 
 export async function manageCards(scene) {
@@ -292,7 +292,7 @@ export async function manageCards(scene) {
 
 export async function changeActionCard(scene, state, turn, group) {
   const used = new Set(state.order.filter(entry => entry !== turn).map(entry => entry.code));
-  const form = await ask(`Action Card · ${group.name}`, select("Card", sbsI18n("swade-better-subsystems.UI.code_5694d08a2e"),
+  const form = await ask(`Action Card · ${group.name}`, select("Card", "code",
     DECK.filter(code => !used.has(code)).map(code => [code, cardInfo(code).label]), turn.code), { width: 340 });
   if (form) await dispatch(scene, state, "setCard", { id: group.id, code: form.code });
 }
@@ -340,7 +340,7 @@ export async function rollManeuver(scene, state, group, maneuver, manual = false
   const opponents = ["ram", "board", "force"].includes(maneuver) ? foesOnCard(state, group) : [];
   const targeted = game.user.targets.first()?.document?.getFlag(ID, "participant")?.group;
   let target = opponents.find(entry => entry.id === targeted)?.id ?? opponents[0]?.id;
-  const chooseTarget = opponents.length > 1 ? select("Target", sbsI18n("swade-better-subsystems.UI.target_34a04005bc"), opponents.map(entry => [entry.id, entry.name]), target) : "";
+  const chooseTarget = opponents.length > 1 ? select("Target", "target", opponents.map(entry => [entry.id, entry.name]), target) : "";
   const spec = rollSpec(state, group, maneuver, target);
   if (!spec) return;
   const actor = actorFor(group, scene);
@@ -349,8 +349,8 @@ export async function rollManeuver(scene, state, group, maneuver, manual = false
     const mods = spec.mods.map(mod => `${esc(mod.label)} ${signed(mod.value)}`).join(" · ");
     data = await ask(spec.label, `
       ${chooseTarget}<p>${esc(group.name)}${mods ? ` · ${mods}` : ""}</p>
-      ${input(sbsI18n("swade-better-subsystems.UI.Finaltotalincludemodifiers_1db2a4f5a1"), sbsI18n("swade-better-subsystems.UI.total_11239872d1"), "", sbsI18n("swade-better-subsystems.UI.required_d0a3630555"), sbsI18n("swade-better-subsystems.UI.number_12886f9d00"))}
-      ${checkbox(sbsI18n("swade-better-subsystems.UI.Criticalfailure_bbdaf0a2a4"), sbsI18n("swade-better-subsystems.UI.critical_bfba703357"), false)}
+      ${input(sbsI18n("swade-better-subsystems.UI.Finaltotalincludemodifiers_1db2a4f5a1"), "total", "", "required", "number")}
+      ${checkbox(sbsI18n("swade-better-subsystems.UI.Criticalfailure_bbdaf0a2a4"), "critical", false)}
     `, { label: sbsI18n("swade-better-subsystems.UI.ApplyRoll_c309a19ed3"), width: 395 });
     if (!data) return;
     target = data.target ?? target;
@@ -361,11 +361,11 @@ export async function rollManeuver(scene, state, group, maneuver, manual = false
     const choice = await ask(spec.label, chooseTarget + markup("Trait", `<select name="trait">
       <optgroup label="Attributes">${options(attributes, defaultValue)}</optgroup>
       <optgroup label="Skills">${options(skills.map(skill => [`skill:${skill.id}`, skill.name]), defaultValue)}
-        ${options([["untrained", defaultValue === "untrained" ? `${skillName} (untrained)` : sbsI18n("swade-better-subsystems.UI.UntrainedSkill_899606a656")]], defaultValue)}
+        ${options([["untrained", defaultValue === "untrained" ? `${chaseSkillLabel(skillName)} (untrained)` : sbsI18n("swade-better-subsystems.UI.UntrainedSkill_899606a656")]], defaultValue)}
       </optgroup></select>`), { label: sbsI18n("swade-better-subsystems.UI.Roll_4464105f25"), width: 385 });
     if (!choice) return;
     target = choice.target ?? target;
-    let roll = await rollTrait(scene, state, group, spec, choice.trait);
+    let roll = await rollTrait(scene, state, group, spec, choice.trait, maneuver, target);
     if (!roll) return;
     let best = roll;
     while (actor.bennies > 0 && !roll.isCritfail) {
@@ -382,7 +382,7 @@ export async function rollManeuver(scene, state, group, maneuver, manual = false
       if (action !== "reroll") return;
       if (getChase(scene)?.revision !== state.revision) throw new Error(sbsI18n("swade-better-subsystems.UI.Thechasechangedbeforethereroll_3e42014651"));
       if (!await actor.spendBenny()) break;
-      roll = await rollTrait(scene, state, group, spec, choice.trait);
+      roll = await rollTrait(scene, state, group, spec, choice.trait, maneuver, target);
       if (!roll) break;
       if (roll.isCritfail || roll.total >= best.total) best = roll;
     }

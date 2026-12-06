@@ -74,6 +74,7 @@ export const taskStageLead = (task, stage = taskStage(task)) => stage?.lead ?? t
 export const canAttemptTask = (task, id) => taskStageMode(task) !== "single" || taskStageLead(task) === id;
 export const taskSupportTargets = (task, id) => task.participants.filter(p => p.id !== id && canAttemptTask(task, p.id));
 const club = turn => turn?.code?.endsWith("C");
+const LOG_LIMIT = 60;
 
 export function dramaticCombat(scene) {
   return game.combats?.find(combat => combat.active && combat.scene?.id === scene.id && combat.round > 0);
@@ -127,7 +128,7 @@ export function dealTaskRound(task, combat = null) {
 
 function recordTask(task, event) {
   task.log.unshift(event);
-  task.log.length = Math.min(task.log.length, 60);
+  task.log.length = Math.min(task.log.length, LOG_LIMIT);
 }
 
 export function taskRollModifiers(task, turn, action, target, actor) {
@@ -158,7 +159,7 @@ export function resolveTaskTurn(task, action, { total, critical = false, target,
   if (action !== "pass") requireTask(Number.isFinite(total), "InvalidNumbers");
   task.undo = {
     phase: task.phase, stages: task.stages.map(stage => stage.tokens), support: structuredClone(task.support),
-    turn: turn.id, log: task.log.slice()
+    turn: turn.id, previousLogTail: task.log[LOG_LIMIT - 1]
   };
   task.outcomeDismissed = false;
   delete task.support[turn.id];
@@ -205,7 +206,8 @@ function resultFor(user, task, turn, action, actor, data) {
   const token = actor?.isToken ? actor.token : null;
   requireTask(message?.author?.id === user.id && actor?.id === message.speaker?.actor &&
     (!token || token.id === message.speaker?.token && token.parent?.id === message.speaker?.scene) &&
-    roll?.rollType === "trait" && message.getFlag(ID, TASK_FLAG) === taskRollContext(task, turn, action, data.target), "InvalidRoll");
+    roll?.rollType === "trait" && (message.getFlag(ID, "rollContext") ?? message.getFlag(ID, TASK_FLAG)) ===
+    taskRollContext(task, turn, action, data.target), "InvalidRoll");
   return { total: roll.total, critical: !!roll.isCritfail, message: message.id };
 }
 
@@ -294,13 +296,17 @@ export async function updateDramaticTask(scene, request, user) {
         task.outcomeDismissed = false;
         task.stages.forEach((stage, index) => { stage.tokens = undo.stages[index]; });
         task.support = undo.support;
-        task.log = undo.log;
+        if (undo.log) task.log = undo.log;
+        else {
+          task.log.shift();
+          if (undo.previousLogTail) task.log.push(undo.previousLogTail);
+        }
         delete task.order.find(turn => turn.id === undo.turn).result;
         task.undo = null;
         break;
       }
       case "dismissOutcome":
-        requireTask(["success", "complete", "expired", "complication"].includes(task.phase), "ActionUnavailable");
+        requireTask(["success", "expired", "complication"].includes(task.phase), "ActionUnavailable");
         task.outcomeDismissed = true;
         break;
       case "reset":
