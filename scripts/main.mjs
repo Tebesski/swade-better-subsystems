@@ -1,9 +1,10 @@
 import {t as sbsI18n} from "./i18n.mjs";
 import { ID } from "./chase.mjs";
 import {
-  getChase, sceneChanged, notifyError, registerRequests, playSound, globalSounds, syncSavedChaseTokens, organizeChaseScenes
+  getChase, sceneChanged, notifyError, registerRequests, playSound, globalSounds, syncSavedChaseTokens, organizeChaseScenes,
+  actorDefaults, dispatch, skillFor
 } from "./foundry.mjs";
-import { participantActor, syncActingToken, tokenInfo } from "./actors.mjs";
+import { operatorFor, participantActor, sceneToken, syncActingToken, tokenInfo } from "./actors.mjs";
 import { registerIntegration } from "./integration.mjs";
 import { ChaseBoard } from "./board.mjs";
 import { subsystemManager, manageChases, ChaseSoundSettings } from "./dialogs.mjs";
@@ -50,6 +51,8 @@ async function open() {
 }
 
 Hooks.once("init", () => {
+  game.modules.get(ID).api = {open, openBoard: show,
+    chase: Object.freeze({actorDefaults, dispatch, getChase, skillFor, operatorFor, participantActor, sceneToken, tokenInfo})};
   game.settings.register(ID, "sounds", { scope: "world", config: false, type: Object, default: { sounds: {}, volume: .65 } });
   game.settings.registerMenu(ID, "chaseDefaultSounds", {
     name: sbsI18n("swade-better-subsystems.UI.ChaseDefaultSounds_241db80af2"), label: sbsI18n("swade-better-subsystems.UI.ConfigureSounds_f956242270"), icon: "fa-solid fa-volume-high",
@@ -58,7 +61,6 @@ Hooks.once("init", () => {
 });
 
 Hooks.once("ready", () => {
-  game.modules.get(ID).api = { open, openBoard: show };
   registerRequests();
   registerIntegration();
   registerDramaticTaskBoard();
