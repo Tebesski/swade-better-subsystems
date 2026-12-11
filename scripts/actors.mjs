@@ -51,7 +51,7 @@ export function participantStats(group, scene) {
   return {
     handling: vehicle ? Math.max(-4, data.handling + (actor.calcWoundPenalties?.() ?? 0)) : 0,
     speed: vehicle ? (data.topspeed?.value || 0) * toMph : (data?.stats?.speed?.value ?? 0),
-    scale: Math.min(5, Math.max(1, Math.floor((scale || 0) / 2) + 2)),
+    scale: scale < 0 ? 1 : Math.min(5, Math.floor((scale || 0) / 2) + 2),
     toughness: vehicle ? data.toughness?.total ?? 0 : data?.stats?.toughness?.value ?? 0
   };
 }

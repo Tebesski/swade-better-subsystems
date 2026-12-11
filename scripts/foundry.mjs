@@ -283,9 +283,49 @@ async function playDamage(state, scene) {
   state.pending = null;
 }
 
+async function targetRam(state, scene, group, targetId) {
+  const target = state.groups.find(entry => entry.id === targetId);
+  const attackSpec = rollSpec(state, group, "ram", targetId);
+  check(attackSpec, sbsI18n("swade-better-subsystems.UI.Thisrollisunavailable_8b7807e2e0"));
+  const sourceToken = sceneToken(scene, group);
+  const targetToken = sceneToken(scene, target);
+  const vehicles = game.modules.get("swade-better-vehicles")?.api;
+  const applyImpact = vehicles?.applyCollisionDamage;
+  check(applyImpact && sourceToken?.actor?.type === "vehicle" && targetToken?.actor &&
+    !sourceToken.actor.system.status.isWrecked && !sourceToken.actor.system.status.isOutOfControl,
+    "Select an operational vehicle and an actor on the same Chase Card.");
+  check(!vehicles.shieldCeaseFire?.(sourceToken.actor, sourceToken), "This vehicle committed to regenerating shields this round.");
+
+  const resolve = async (participant, maneuver, rival, spec) => {
+    const operator = actorFor(participant, scene);
+    const roll = operator?.rollSkill && !operator.statuses.has("incapacitated")
+      ? await rollTrait(scene, state, participant, spec, traitsFor(operator, skillFor(state, participant)).defaultValue,
+        maneuver, rival, { automatic: true })
+      : null;
+    check(roll || maneuver === "defend", "Assign a capable operator before ramming.");
+    const critical = [];
+    resolveRoll(state, participant, maneuver, rival,
+      { total: roll?.total ?? 4, critical: !!roll?.isCritfail, unopposed: !roll }, entry => critical.push(entry));
+    for (const entry of critical) await resolveConsequence(scene, state, entry);
+  };
+  await resolve(group, "ram", target.id, attackSpec);
+  await vehicles.markVehicleAttack?.(sourceToken.actor, sourceToken);
+  if (state.pending?.type !== "oppose") return;
+  await resolve(target, "defend", undefined, rollSpec(state, target, "defend"));
+  if (state.pending?.type !== "damage") return;
+
+  const { attackDice, defendDice } = state.pending;
+  const [hit, recoil] = await Promise.all([dice(`${attackDice}d6x`), dice(`${defendDice}d6x`)]);
+  const targetDamage = await applyImpact(sourceToken, targetToken, hit.total);
+  await applyImpact(targetToken, sourceToken, recoil.total);
+  record(state, `Ram damage · ${target.name} takes ${hit.total}, ${group.name} takes ${recoil.total} before protection.`, "danger");
+  state.pending = targetDamage?.hit && !targetToken.actor.system.status?.isWrecked && !group.bumped?.includes(target.id)
+    ? { type: "bump", id: target.id, chooser: group.id, limit: 1 } : null;
+}
+
 const gmCommands = new Set([
   "settings", "addGroup", "editGroup", "removeGroup", "place", "track", "shuffleTrack",
-  "deal", "activate", "setCard", "clear", "damage", "end", "restart", "restore", "revealAll", "flipCard", "bump"
+  "deal", "activate", "setCard", "clear", "damage", "targetRam", "end", "restart", "restore", "revealAll", "flipCard", "bump"
 ]);
 const tokenCommands = new Set(["addGroup", "editGroup", "removeGroup", "restart", "restore", "track", "undo", "move", "stop"]);
 
@@ -411,6 +451,9 @@ async function update(scene, request, user) {
     case "damage":
       check(state.pending?.type === "damage", sbsI18n("swade-better-subsystems.UI.Norammingdamageispending_30244cfd14"));
       await playDamage(state, scene);
+      break;
+    case "targetRam":
+      await targetRam(state, scene, group, data.target);
       break;
     case "bump": {
       check(state.phase === "running" && group?.status === "chasing" && !state.pending, sbsI18n("swade-better-subsystems.UI.ABumpisunavailablenow_6eccdf13ba"));
@@ -616,21 +659,22 @@ export function traitsFor(actor, skillName) {
   return { attributes, skills, defaultValue: skill ? `skill:${skill.id}` : "untrained" };
 }
 
-export async function rollTrait(scene, state, group, spec, trait, maneuver, target) {
+export async function rollTrait(scene, state, group, spec, trait, maneuver, target, { automatic = false } = {}) {
   check(getChase(scene)?.revision === state.revision, sbsI18n("swade-better-subsystems.UI.Thechasechangedwhileyouwere_6ab79254ac"));
   const actor = actorFor(group, scene);
   check(actor?.rollSkill, sbsI18n("swade-better-subsystems.UI.AssignaSWADEcharacterasthe_c47053c112"));
   const title = sbsI18n("swade-better-subsystems.UI.Chase_5abf9dea99", {p0: (spec.label)});
   // An actor may still be in another combat with an Action Card of their own.
   const inheritedJoker = actor.hasJoker ? [{ label: sbsI18n("swade-better-subsystems.UI.RemovecombattrackerJoker_a14ebee72a"), value: -2 }] : [];
-  if (group.groupRoll && !actor.isWildcard) ui.notifications.info(sbsI18n("swade-better-subsystems.UI.UseGroupRollintheSWADE_6257e57e87"));
+  if (!automatic && group.groupRoll && !actor.isWildcard) ui.notifications.info(sbsI18n("swade-better-subsystems.UI.UseGroupRollintheSWADE_6257e57e87"));
   const options = {
     rof: 1, title, flavour: subsystemRollFlavor(title, chaseRollContext(scene, state, group, maneuver, target)),
-    additionalMods: [...spec.mods, ...inheritedJoker], sbsManeuver: true
+    additionalMods: [...spec.mods, ...inheritedJoker], sbsManeuver: true,
+    ...(automatic ? { suppressChat: true, effectFlags: ["ram", "maneuver"], groupRoll: group.groupRoll } : {})
   };
   const [type, key] = trait.split(":");
-  if (type === "attribute") return actor.rollAttribute(key, options);
-  return actor.rollSkill(key ?? null, options);
+  const roll = await (type === "attribute" ? actor.rollAttribute(key, options) : actor.rollSkill(key ?? null, options));
+  return automatic ? roll?.evaluate() : roll;
 }
 
 export function sceneChanged(changes) {

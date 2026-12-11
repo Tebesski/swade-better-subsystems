@@ -442,8 +442,8 @@ export function resolveRoll(state, group, maneuver, target, result, consequence)
     const attacker = state.groups.find(other => other.id === pending.id);
     state.pending = null;
     if (critical) consequence(group);
-    const margin = pending.total - (critical ? 4 : total);
-    const win = pending.total >= 4 && (critical || pending.total > total);
+    const margin = pending.total - (critical || result.unopposed ? 4 : total);
+    const win = pending.total >= 4 && (critical || result.unopposed || pending.total > total);
     record(state, `${group.name} rolled ${total}. ${attacker.name} ${win ? "won" : "lost"} the opposed roll.`, win ? "gold" : "normal");
     if (!win) return;
     if (pending.maneuver === "force") {
