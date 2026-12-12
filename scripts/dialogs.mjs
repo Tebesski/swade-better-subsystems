@@ -43,7 +43,7 @@ function fileButtons(_event, app) {
   const form = app.element.querySelector("form");
   form.querySelectorAll("[data-pick]").forEach(button => button.addEventListener("click", () => {
     const field = form.elements[button.dataset.pick];
-    const FilePicker = foundry.applications.apps.FilePicker;
+    const FilePicker = foundry.applications.apps.FilePicker.implementation;
     new FilePicker({
       type: button.dataset.type, current: field.value || `worlds/${game.world.id}`, field
     }).render({ force: true }).catch(notifyError);
