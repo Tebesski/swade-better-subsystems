@@ -1,5 +1,5 @@
 import { ID, DECK, cardInfo, dealActionCard, newId, shuffle } from "./chase.mjs";
-import { sourceDocument } from "./actors.mjs";
+import { concreteImage, resolveTokenImage, sourceDocument } from "./actors.mjs";
 import { t } from "./i18n.mjs";
 
 export const TASK_FLAG = "dramaticTask";
@@ -232,11 +232,19 @@ export async function updateDramaticTask(scene, request, user) {
         break;
       case "add": {
         requireTask(task.phase === "setup", "SetupOnly");
-        const actor = taskActor(data.actor);
-        requireTask(actor && !task.participants.some(p => p.actor === data.actor) && task.participants.length < 24, "InvalidParticipant");
         const doc = sourceDocument(data.actor);
-        requireTask(doc.documentName !== "Token" || doc.parent?.id === scene.id, "InvalidParticipant");
-        const participant = { id: newId(), actor: data.actor, name: doc.name || actor.name, img: actor.img };
+        const actor = taskActor(data.actor);
+        const token = doc?.documentName === "Token" ? doc : null;
+        const uuid = token?.actorLink ? actor?.uuid : data.actor;
+        requireTask(actor && !task.participants.some(p => p.actor === uuid) && task.participants.length < 24, "InvalidParticipant");
+        requireTask(!token || token.actorLink || token.parent?.id === scene.id, "InvalidParticipant");
+        let img = concreteImage(token?.texture.src);
+        if (!img && actor.prototypeToken?.randomImg) {
+          const placed = scene.tokens.find(entry => entry.actorLink && entry.actorId === actor.id && concreteImage(entry.texture.src));
+          img = placed?.texture.src || await resolveTokenImage(actor, scene);
+        }
+        const participant = { id: newId(), actor: uuid, name: token?.actorLink ? actor.name : doc.name || actor.name,
+          img: img || concreteImage(actor.img) };
         task.participants.push(participant);
         task.lead ??= participant.id;
         break;

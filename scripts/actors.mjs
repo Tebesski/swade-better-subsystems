@@ -3,6 +3,10 @@ import { ID, live } from "./chase.mjs";
 export const TOKEN_FLAG = "participant";
 export const tokenInfo = token => token?.getFlag(ID, TOKEN_FLAG);
 
+export function concreteImage(...paths) {
+  return paths.find(path => typeof path === "string" && path.trim() && !path.includes("*")) ?? "";
+}
+
 export function sourceDocument(uuid) {
   if (!uuid) return null;
   try {
@@ -26,6 +30,25 @@ export function sceneToken(scene, group, role = "primary") {
 
 export function participantActor(group, scene) {
   return sceneToken(scene, group)?.actor ?? asActor(sourceDocument(group?.actor));
+}
+
+export function participantImage(group, scene) {
+  const override = concreteImage(group.img);
+  if (override) return override;
+  const token = sceneToken(scene, group);
+  const texture = concreteImage(token?.texture.src);
+  if (texture) return texture;
+  const source = sourceDocument(group.actor);
+  const actor = token?.actor ?? asActor(source);
+  return concreteImage(source?.texture?.src, actor?.prototypeToken?.texture.src, actor?.img);
+}
+
+export async function resolveTokenImage(actor, scene) {
+  if (actor.prototypeToken?.randomImg) {
+    const token = await actor.getTokenDocument({}, { parent: scene });
+    return concreteImage(token.texture.src, actor.img);
+  }
+  return concreteImage(actor.prototypeToken?.texture.src, actor.img);
 }
 
 export function vehicleCrew(actor) {
@@ -90,9 +113,12 @@ export async function syncChaseTokens(scene, state) {
     for (const [seat, [role, member]] of roster.entries()) {
       const old = rosterTokens.get(role);
       const copied = role === "primary" && source?.documentName === "Token" && !source.actorLink;
-      const template = old ?? (copied ? source : await member.getTokenDocument());
+      const sourceImage = role === "primary" ? concreteImage(source?.texture?.src) : "";
+      const texture = sourceImage ? { texture: { src: sourceImage } } : {};
+      const template = old ?? (copied ? source : await member.getTokenDocument(texture, { parent: scene }));
+      const image = concreteImage(template.texture.src, sourceImage) || await resolveTokenImage(member, scene) || CONST.DEFAULT_TOKEN;
       const name = seat ? member.name : group.name;
-      entries.push({ group, role, member, old, copied, template, name, source });
+      entries.push({ group, role, member, old, copied, template, image, name, source });
     }
   }
   const size = scene.grid.size;
@@ -114,7 +140,7 @@ export async function syncChaseTokens(scene, state) {
   if (scene.height < height) sceneChanges.height = height;
   if (Object.keys(sceneChanges).length) await scene.update(sceneChanges);
   const cardIndexes = new Map(state.cards.map((card, index) => [card.id, index]));
-  for (const { group, role, member, old, copied, template, name, source, row } of entries) {
+  for (const { group, role, member, old, copied, template, image, name, source, row } of entries) {
     const index = cardIndexes.get(group.card) ?? 0;
     const column = state.layout === "grid" ? index % 4 : index;
     const block = state.layout === "grid" ? Math.floor(index / 4) : 0;
@@ -124,8 +150,10 @@ export async function syncChaseTokens(scene, state) {
       stale.delete(old.id);
       const needsLevel = !scene.levels.has(old.level);
       const reposition = gridless || tokenInfo(old)?.placement !== placement;
-      if (reposition || needsLevel || old.name !== name) {
+      const repairImage = old.texture.src !== image;
+      if (reposition || needsLevel || repairImage || old.name !== name) {
         changes.push({ _id: old.id, ...(reposition ? point : {}), name, ...(needsLevel ? { level } : {}),
+          ...(repairImage ? { "texture.src": image } : {}),
           [`flags.${ID}.${TOKEN_FLAG}.placement`]: placement });
       }
     } else {
@@ -134,6 +162,7 @@ export async function syncChaseTokens(scene, state) {
       if (!copied) delete data.delta;
       creates.push({
         ...data, ...point, name, actorId: copied ? source.actorId : member.id,
+        texture: { ...data.texture, src: image },
         actorLink: !copied, hidden: false, sight: { ...data.sight, enabled: false },
         disposition: CONST.TOKEN_DISPOSITIONS.NEUTRAL,
         level,

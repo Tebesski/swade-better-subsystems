@@ -2,7 +2,7 @@ import { ID, cardInfo, newId, signed } from "./chase.mjs";
 import { esc, dispatch, notifyError, traitsFor, canSpendBenny, subsystemRollFlavor } from "./foundry.mjs";
 import { headerAnchor, bindHeaderAnchors } from "./dialogs.mjs";
 import { rulesAnchor, mountRulesOverlay } from "./rules-overlay.mjs";
-import { sourceDocument } from "./actors.mjs";
+import { concreteImage, sourceDocument } from "./actors.mjs";
 import {
   TASK_FLAG, TASK_PRESETS, taskText as t, getDramaticTask, dramaticTasks, taskActor, taskStage, activeTaskTurn,
   taskParticipant, canAttemptTask, taskSupportTargets, dramaticCombat, taskRollModifiers, taskRollTitle, taskRollContext,
@@ -312,7 +312,8 @@ export class DramaticTaskBoard extends ApplicationV2 {
       const participant = taskParticipant(task, turn.id);
       const card = cardInfo(turn.code);
       const lead = taskStageMode(task) === "single" && taskStageLead(task) === turn.id;
-      const image = participant.img ? `<img class="sbs-avatar" src="${esc(participant.img)}" alt="">` : "";
+      const src = concreteImage(participant.img) || concreteImage(taskActor(participant.actor)?.img);
+      const image = src ? `<img class="sbs-avatar" src="${esc(src)}" alt="">` : "";
       return `<li ${turn === active ? 'aria-current="true"' : ""}>${image}
         <span class="sbs-task-actor"><strong>${esc(participant.name)}</strong>${lead ? `<small class="sbs-task-lead">${icon("star")}${esc(t("Lead"))}</small>` : ""}</span>
         ${turn.result ? `<small>${esc(t(turn.result))}</small>` : ""}
@@ -346,7 +347,7 @@ export class DramaticTaskBoard extends ApplicationV2 {
       event.stopPropagation();
       const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
       const doc = sourceDocument(data.uuid);
-      const uuid = doc?.documentName === "Token" && doc.actorLink ? doc.actor?.uuid : doc?.uuid;
+      const uuid = doc?.uuid;
       if (taskActor(uuid) && !this.#busy) void this.#handle("drop", uuid);
     });
 

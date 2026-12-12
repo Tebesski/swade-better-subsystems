@@ -127,6 +127,21 @@ for (const action of ["create", "delete"]) {
   });
 }
 
+let imageRefreshQueued = false;
+function refreshChaseImages(token) {
+  if (tokenInfo(token)?.role !== "primary" || !board?.rendered || board.scene.id !== token.parent?.id || imageRefreshQueued) return;
+  imageRefreshQueued = true;
+  requestAnimationFrame(() => {
+    imageRefreshQueued = false;
+    if (board?.rendered && board.scene.id === token.parent?.id) void board.render().catch(notifyError);
+  });
+}
+
+Hooks.on("createToken", refreshChaseImages);
+Hooks.on("updateToken", (token, changes) => {
+  if (changes.texture?.src !== undefined || "texture.src" in changes) refreshChaseImages(token);
+});
+
 Hooks.on("targetToken", (user, token) => {
   if (user !== game.user || !board?.rendered || board.scene.id !== canvas.scene?.id
     || !tokenInfo(token.document)) return;
